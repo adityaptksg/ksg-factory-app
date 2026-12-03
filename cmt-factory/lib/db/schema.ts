@@ -30,7 +30,8 @@ Conventions:
 /* Enums (exported for UI reuse)                                       */
 /* ------------------------------------------------------------------ */
 export const ROLES = ["OWNER", "ADMIN", "SUPERVISOR"] as const;
-export const ORDER_STATUS = ["DRAFT", "CONFIRMED", "IN_PRODUCTION", "COMPLETED", "CANCELLED"] as const;
+/** Single workflow column for an order; replaces the Loop 0 per-process status columns. */
+export const ORDER_STATUS = ["PENDING", "CUTTING", "STITCHING", "FINISHING", "DELIVERED"] as const;
 export const PROCESS_STATUS = ["PENDING", "IN_PROGRESS", "DONE"] as const;
 export const MACHINE_TYPES = [
   "SINGLE_NEEDLE",
@@ -116,11 +117,9 @@ export const orders = sqliteTable(
     orderDate: integer("order_date", { mode: "timestamp" }).notNull(),
     deadline: integer("deadline", { mode: "timestamp" }),
 
-    status: text("status", { enum: ORDER_STATUS }).notNull().default("DRAFT"),
-    cuttingStatus: text("cutting_status", { enum: PROCESS_STATUS }).notNull().default("PENDING"),
-    stitchingStatus: text("stitching_status", { enum: PROCESS_STATUS }).notNull().default("PENDING"),
-    deliveryStatus: text("delivery_status", { enum: PROCESS_STATUS }).notNull().default("PENDING"),
+    status: text("status", { enum: ORDER_STATUS }).notNull().default("PENDING"),
 
+    isFabricReceived: integer("is_fabric_received", { mode: "boolean" }).notNull().default(false),
     fabricReceivedMeters: real("fabric_received_meters").notNull().default(0),
     deliveredQty: integer("delivered_qty").notNull().default(0),
     notes: text("notes"),
@@ -168,7 +167,7 @@ export const orderStatusLogs = sqliteTable(
   {
     id: id(),
     orderId: text("order_id").notNull().references(() => orders.id, { onDelete: "cascade" }),
-    field: text("field").notNull(),          // "status" | "cuttingStatus" | ...
+    field: text("field").notNull(),          // "status"
     fromValue: text("from_value"),
     toValue: text("to_value"),
     changedBy: text("changed_by").references(() => user.id, { onDelete: "set null" }),
@@ -187,13 +186,13 @@ export const lineBalanceSheets = sqliteTable(
     orderId: text("order_id").references(() => orders.id, { onDelete: "set null" }),
     name: text("name").notNull(),
     workHoursPerDay: real("work_hours_per_day").notNull().default(8),
-    efficiencyPct: real("efficiency_pct").notNull().default(85),
+    efficiencyFactor: real("efficiency_factor").notNull().default(0.7),   // 0–1
     notes: text("notes"),
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index("lbs_order_idx").on(t.orderId)],
+  (t) => [uniqueIndex("lbs_order_uq").on(t.orderId)],   // one sheet per order
 );
 
 export const lineBalanceOperations = sqliteTable(
@@ -205,18 +204,19 @@ export const lineBalanceOperations = sqliteTable(
     name: text("name").notNull(),                       // "Sew shoulder", "Overlock side seam"
     machineType: text("machine_type", { enum: MACHINE_TYPES }).notNull().default("SINGLE_NEEDLE"),
     secondsPerPiece: real("seconds_per_piece").notNull().default(0),  // SAM
+    workerId: text("worker_id").references(() => workers.id, { onDelete: "set null" }),
     operators: integer("operators").notNull().default(1),
     notes: text("notes"),
   },
   (t) => [index("lbo_sheet_idx").on(t.sheetId, t.seq)],
 );
 
-/* Derived in app layer (lib/line-balance.ts) — never stored:
-     cycleTimeSec   = secondsPerPiece / operators
-     pcsPerHour     = 3600 / cycleTimeSec
-     dailyCapacity  = pcsPerHour * workHoursPerDay * (efficiencyPct/100)
-     bottleneck     = MAX(cycleTimeSec)
-     targetOutput   = 3600 / bottleneck * workHoursPerDay * (efficiencyPct/100) */
+/* Derived in app layer (lib/line-balance-math.ts) — never stored:
+     pcsPerHour  = 3600 / secondsPerPiece
+     ttlOutput   = pcsPerHour * workHoursPerDay (shift hours)
+     targetOp    = ttlOutput * efficiencyFactor
+     daysFinish  = order.quantity / targetOp
+     bottleneck  = operation with MAX(daysFinish) */
 
 /* ------------------------------------------------------------------ */
 /* 4. RESOURCES (machines declared before production_entries)          */

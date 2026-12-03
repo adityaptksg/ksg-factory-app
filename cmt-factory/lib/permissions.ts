@@ -4,6 +4,7 @@ export const PERMISSIONS = {
   "orders.view": "View orders",
   "orders.pricing": "View CMT pricing",
   "orders.write": "Edit orders",
+  "orders.update_status": "Update order status",
   "line_balance.view": "View line balance",
   "line_balance.write": "Edit line balance",
   "production.view": "View production",
@@ -22,7 +23,7 @@ export type PermissionKey = keyof typeof PERMISSIONS;
 export const SUPERVISOR_DEFAULTS: PermissionKey[] = [
   "dashboard.view",
   "orders.view",
-  "orders.write",
+  "orders.update_status", // no orders.write / orders.pricing: status moves only
   "line_balance.view",
   "line_balance.write",
   "production.view",

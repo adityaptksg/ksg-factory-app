@@ -2,9 +2,11 @@
  * Idempotent seed: permissions, SUPERVISOR defaults, two test accounts.
  * Run with `npm run db:seed`.
  */
-import { count, eq, sql } from "drizzle-orm";
+import { and, count, eq, inArray, sql } from "drizzle-orm";
 import { db } from "./index";
-import { buyers, machines, permissions, rolePermissions, user, workers } from "./schema";
+import {
+  buyers, lineBalanceOperations, lineBalanceSheets, machines, orders, permissions, rolePermissions, user, workers,
+} from "./schema";
 import { auth } from "../auth";
 import {
   PERMISSIONS, SUPERVISOR_DEFAULTS, invalidatePermissionCache, type PermissionKey, type Role,
@@ -46,6 +48,10 @@ async function main() {
     .insert(rolePermissions)
     .values(SUPERVISOR_DEFAULTS.map((permissionKey) => ({ role: "SUPERVISOR" as const, permissionKey })))
     .onConflictDoNothing();
+  // Loop 0 granted orders.write to SUPERVISOR; supervisors may only move status, never edit or see pricing.
+  await db
+    .delete(rolePermissions)
+    .where(and(eq(rolePermissions.role, "SUPERVISOR"), inArray(rolePermissions.permissionKey, ["orders.write", "orders.pricing"])));
 
   // 3. Accounts (server-side API, no HTTP)
   const summary: { email: string; name: string; role: string; status: string }[] = [];
@@ -102,6 +108,59 @@ async function main() {
   ).map((r) => r.k);
   console.log(`resources: ${w} workers, ${m} machines, ${b} buyers`);
   console.log(`supervisor has resources.update_machine_status: ${supervisorKeys.includes("resources.update_machine_status")}`);
+
+  // 6. Orders + line balance sample data (idempotent)
+  const [nordika] = await db.select({ id: buyers.id }).from(buyers).where(eq(buyers.name, "Nordika Apparel")).limit(1);
+  await db
+    .insert(orders)
+    .values({
+      buyerId: nordika.id,
+      poNumber: "PO-2024-001",
+      styleCode: "Basic Tee",
+      quantity: 1000,
+      isFabricReceived: true,
+      cmtRate: 25000,
+      status: "CUTTING",
+      orderDate: new Date(),
+    })
+    .onConflictDoNothing({ target: [orders.buyerId, orders.poNumber] });
+  const [po] = await db
+    .select({ id: orders.id })
+    .from(orders)
+    .where(and(eq(orders.buyerId, nordika.id), eq(orders.poNumber, "PO-2024-001")))
+    .limit(1);
+
+  await db
+    .insert(lineBalanceSheets)
+    .values({ orderId: po.id, name: "PO-2024-001", workHoursPerDay: 8, efficiencyFactor: 0.7 })
+    .onConflictDoNothing({ target: lineBalanceSheets.orderId });
+  const [sheet] = await db
+    .select({ id: lineBalanceSheets.id })
+    .from(lineBalanceSheets)
+    .where(eq(lineBalanceSheets.orderId, po.id))
+    .limit(1);
+
+  const [{ ops }] = await db
+    .select({ ops: count() })
+    .from(lineBalanceOperations)
+    .where(eq(lineBalanceOperations.sheetId, sheet.id));
+  if (ops === 0) {
+    const workerId = async (name: string) =>
+      (await db.select({ id: workers.id }).from(workers).where(eq(workers.name, name)).limit(1))[0]?.id ?? null;
+    const budi = await workerId("Budi Santoso");
+    const siti = await workerId("Siti Rahayu");
+    await db.insert(lineBalanceOperations).values([
+      { sheetId: sheet.id, seq: 1, name: "Make Collar", machineType: "SINGLE_NEEDLE", secondsPerPiece: 45, workerId: budi },
+      { sheetId: sheet.id, seq: 2, name: "Make Sleeve", machineType: "OVERLOCK", secondsPerPiece: 60, workerId: siti },
+      { sheetId: sheet.id, seq: 3, name: "Attach Sleeve", machineType: "OVERLOCK", secondsPerPiece: 30, workerId: siti },
+    ]);
+  }
+  const [{ o }] = await db.select({ o: count() }).from(orders);
+  console.log(`orders: ${o}, PO-2024-001 operations: ${ops === 0 ? "3 (created)" : `${ops} (exist)`}`);
+  console.log(`supervisor has orders.update_status: ${(
+    await db.select({ k: rolePermissions.permissionKey }).from(rolePermissions)
+      .where(and(eq(rolePermissions.role, "SUPERVISOR"), eq(rolePermissions.permissionKey, "orders.update_status")))
+  ).length === 1}`);
 
   // Clears this process's cache only; a running server keeps its own cache until restart.
   invalidatePermissionCache();
