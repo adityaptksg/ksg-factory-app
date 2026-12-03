@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "cmt-factory-dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "cmt-factory", "run", "dev"],
+      "port": 3000
+    }
+  ]
+}

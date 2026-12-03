@@ -1,0 +1,26 @@
+# Portable Node.js runtime (machine-local, ~112 MB)
+NodeJs/
+
+# skills CLI working copies (installed copies live in .claude/skills)
+.agents/
+
+# Dependencies and build output (any depth)
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+
+# Environment files — secrets never committed; templates are
+.env*
+!.env.example
+
+# Local SQLite databases, WAL/SHM sidecars, backups
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+**/data/backups/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
