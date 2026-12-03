@@ -1,16 +1,5 @@
-import { Card, CardContent } from "@/components/ui/card";
-import { requireUser } from "@/lib/guards";
+import { redirect } from "next/navigation";
 
-export default async function Page() {
-  await requireUser();
-  return (
-    <>
-      <h1 className="text-2xl font-semibold">Resources</h1>
-      <Card className="mt-4">
-        <CardContent className="pt-6 text-sm text-muted-foreground">
-          This module will be built in an upcoming loop.
-        </CardContent>
-      </Card>
-    </>
-  );
+export default function Page() {
+  redirect("/resources/workers");
 }

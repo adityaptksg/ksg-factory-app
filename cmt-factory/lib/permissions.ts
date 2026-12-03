@@ -10,6 +10,7 @@ export const PERMISSIONS = {
   "production.write": "Enter production",
   "resources.view": "View resources",
   "resources.write": "Edit resources",
+  "resources.update_machine_status": "Update machine status",
   "finance.view": "View finance",
   "finance.write": "Edit finance",
   "settings.view": "View settings",
@@ -27,6 +28,7 @@ export const SUPERVISOR_DEFAULTS: PermissionKey[] = [
   "production.view",
   "production.write",
   "resources.view",
+  "resources.update_machine_status",
 ];
 
 export type Role = "OWNER" | "ADMIN" | "SUPERVISOR";

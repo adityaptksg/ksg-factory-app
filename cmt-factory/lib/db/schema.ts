@@ -33,12 +33,16 @@ export const ROLES = ["OWNER", "ADMIN", "SUPERVISOR"] as const;
 export const ORDER_STATUS = ["DRAFT", "CONFIRMED", "IN_PRODUCTION", "COMPLETED", "CANCELLED"] as const;
 export const PROCESS_STATUS = ["PENDING", "IN_PROGRESS", "DONE"] as const;
 export const MACHINE_TYPES = [
-  "SINGLE_NEEDLE", "DOUBLE_NEEDLE", "OVERLOCK", "OVERDECK", "BARTACK",
-  "BUTTONHOLE", "CUTTING", "STEAM", "OTHER",
+  "SINGLE_NEEDLE",
+  "OVERLOCK",
+  "COVERSTITCH",
+  "BUTTONHOLE",
+  "CUTTING",
 ] as const;
 export const WORKER_SECTIONS = ["CUTTING", "SEWING", "FINISHING", "QC", "PACKING", "GENERAL"] as const;
 export const ATTENDANCE_STATUS = ["PRESENT", "LATE", "HALF_DAY", "LEAVE", "ABSENT"] as const;
-export const MACHINE_STATUS = ["ACTIVE", "IDLE", "MAINTENANCE", "BROKEN"] as const;
+export const MACHINE_STATUS = ["WORKING", "MAINTENANCE", "BROKEN"] as const;
+export const WAGE_TYPES = ["DAILY", "PIECE_RATE"] as const;
 export const ASSET_CONDITION = ["GOOD", "FAIR", "POOR", "DISPOSED"] as const;
 export const PAYROLL_STATUS = ["DRAFT", "FINALIZED", "PAID"] as const;
 export const INVOICE_STATUS = ["DRAFT", "SENT", "PARTIAL", "PAID", "VOID"] as const;
@@ -89,6 +93,7 @@ export const buyers = sqliteTable("buyers", {
   email: text("email"),
   address: text("address"),
   notes: text("notes"),
+  defaultCmtRate: real("default_cmt_rate"),                        // 🔒 SENSITIVE
   isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
@@ -223,7 +228,9 @@ export const machines = sqliteTable(
     code: text("code").notNull().unique(),        // "OVERLOCK-03"
     name: text("name").notNull(),
     type: text("type", { enum: MACHINE_TYPES }).notNull(),
-    status: text("status", { enum: MACHINE_STATUS }).notNull().default("ACTIVE"),
+    status: text("status", { enum: MACHINE_STATUS }).notNull().default("WORKING"),
+    assignedWorkerId: text("assigned_worker_id")
+      .references(() => workers.id, { onDelete: "set null" }),
     location: text("location"),                   // "Line A"
     purchasedAt: text("purchased_at"),
     lastServiceAt: text("last_service_at"),
@@ -231,7 +238,10 @@ export const machines = sqliteTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index("machines_status_idx").on(t.status)],
+  (t) => [
+    index("machines_status_idx").on(t.status),
+    index("machines_assigned_worker_idx").on(t.assignedWorkerId),
+  ],
 );
 
 export const assets = sqliteTable("assets", {
@@ -262,7 +272,10 @@ export const workers = sqliteTable(
     phone: text("phone"),
     isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
     notes: text("notes"),
-    /* ⚠️ NO pay fields here. Rates live in payroll_items only. */
+    skill: text("skill").notNull().default(""),                     // free text
+    /* Base wage agreement. payroll_items snapshots the rate used per period. */
+    wageType: text("wage_type", { enum: WAGE_TYPES }).notNull().default("DAILY"), // 🔒 SENSITIVE
+    wageRate: real("wage_rate").notNull().default(0),                             // 🔒 SENSITIVE
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
