@@ -33,10 +33,10 @@ export const ROLES = ["OWNER", "ADMIN", "SUPERVISOR"] as const;
 export const ORDER_STATUS = ["DRAFT", "CONFIRMED", "IN_PRODUCTION", "COMPLETED", "CANCELLED"] as const;
 export const PROCESS_STATUS = ["PENDING", "IN_PROGRESS", "DONE"] as const;
 export const MACHINE_TYPES = [
-  "JARUM_1", "JARUM_2", "OBRAS", "OVERDECK", "BARTACK",
-  "KLITIK", "CUTTING", "STEAM", "LAINNYA",
+  "SINGLE_NEEDLE", "DOUBLE_NEEDLE", "OVERLOCK", "OVERDECK", "BARTACK",
+  "BUTTONHOLE", "CUTTING", "STEAM", "OTHER",
 ] as const;
-export const WORKER_SECTIONS = ["CUTTING", "SEWING", "FINISHING", "QC", "PACKING", "UMUM"] as const;
+export const WORKER_SECTIONS = ["CUTTING", "SEWING", "FINISHING", "QC", "PACKING", "GENERAL"] as const;
 export const ATTENDANCE_STATUS = ["PRESENT", "LATE", "HALF_DAY", "LEAVE", "ABSENT"] as const;
 export const MACHINE_STATUS = ["ACTIVE", "IDLE", "MAINTENANCE", "BROKEN"] as const;
 export const ASSET_CONDITION = ["GOOD", "FAIR", "POOR", "DISPOSED"] as const;
@@ -198,7 +198,7 @@ export const lineBalanceOperations = sqliteTable(
     sheetId: text("sheet_id").notNull().references(() => lineBalanceSheets.id, { onDelete: "cascade" }),
     seq: integer("seq").notNull().default(1),
     name: text("name").notNull(),                       // "Sew shoulder", "Overlock side seam"
-    machineType: text("machine_type", { enum: MACHINE_TYPES }).notNull().default("JARUM_1"),
+    machineType: text("machine_type", { enum: MACHINE_TYPES }).notNull().default("SINGLE_NEEDLE"),
     secondsPerPiece: real("seconds_per_piece").notNull().default(0),  // SAM
     operators: integer("operators").notNull().default(1),
     notes: text("notes"),
@@ -220,7 +220,7 @@ export const machines = sqliteTable(
   "machines",
   {
     id: id(),
-    code: text("code").notNull().unique(),        // "OBRAS-03"
+    code: text("code").notNull().unique(),        // "OVERLOCK-03"
     name: text("name").notNull(),
     type: text("type", { enum: MACHINE_TYPES }).notNull(),
     status: text("status", { enum: MACHINE_STATUS }).notNull().default("ACTIVE"),
