@@ -301,7 +301,14 @@ export const productionEntries = sqliteTable(
     updatedAt: updatedAt(),
   },
   (t) => [
-    uniqueIndex("prod_entry_uq").on(t.entryDate, t.workerId, t.orderId, t.operationId),
+    // SQLite treats each NULL as distinct, so one 4-column index would let "general work"
+    // rows (operation_id NULL) duplicate. Two partial indexes cover both cases.
+    uniqueIndex("prod_entry_with_op_uq")
+      .on(t.entryDate, t.workerId, t.orderId, t.operationId)
+      .where(sql`${t.operationId} IS NOT NULL`),
+    uniqueIndex("prod_entry_no_op_uq")
+      .on(t.entryDate, t.workerId, t.orderId)
+      .where(sql`${t.operationId} IS NULL`),
     index("prod_entry_date_idx").on(t.entryDate),
     index("prod_entry_order_idx").on(t.orderId),
     index("prod_entry_worker_idx").on(t.workerId),

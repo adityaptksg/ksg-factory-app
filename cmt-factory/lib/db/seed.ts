@@ -5,7 +5,8 @@
 import { and, count, eq, inArray, sql } from "drizzle-orm";
 import { db } from "./index";
 import {
-  buyers, lineBalanceOperations, lineBalanceSheets, machines, orders, permissions, rolePermissions, user, workers,
+  attendance, buyers, lineBalanceOperations, lineBalanceSheets, machines, orders, permissions, productionEntries,
+  rolePermissions, user, workers,
 } from "./schema";
 import { auth } from "../auth";
 import {
@@ -161,6 +162,47 @@ async function main() {
     await db.select({ k: rolePermissions.permissionKey }).from(rolePermissions)
       .where(and(eq(rolePermissions.role, "SUPERVISOR"), eq(rolePermissions.permissionKey, "orders.update_status")))
   ).length === 1}`);
+
+  // 7. Production + attendance sample data for today (Asia/Jakarta business day; idempotent)
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(new Date());
+  const workerIdByName = async (name: string) =>
+    (await db.select({ id: workers.id }).from(workers).where(eq(workers.name, name)).limit(1))[0]?.id;
+  const [budiId, sitiId, agusId] = await Promise.all(
+    ["Budi Santoso", "Siti Rahayu", "Agus Wijaya"].map(workerIdByName),
+  );
+  const [collar] = await db
+    .select({ id: lineBalanceOperations.id })
+    .from(lineBalanceOperations)
+    .where(and(eq(lineBalanceOperations.sheetId, sheet.id), eq(lineBalanceOperations.name, "Make Collar")))
+    .limit(1);
+
+  if (budiId && collar) {
+    await db
+      .insert(productionEntries)
+      .values({
+        entryDate: today, orderId: po.id, workerId: budiId, operationId: collar.id,
+        qtyStitched: 150, qtyRework: 5, qtyDefect: 2, hoursWorked: 8,
+      })
+      // No target: SQLite's bare ON CONFLICT DO NOTHING covers the partial unique indexes.
+      // (drizzle 0.45 emits `onConflictDoNothing({ where })` after DO NOTHING — invalid SQL.)
+      .onConflictDoNothing();
+  }
+  const sampleAttendance = [
+    { workerId: budiId, status: "PRESENT" as const, hoursWorked: 8 },
+    { workerId: sitiId, status: "PRESENT" as const, hoursWorked: 8 },
+    { workerId: agusId, status: "ABSENT" as const, hoursWorked: 0 },
+  ].filter((a): a is { workerId: string; status: "PRESENT" | "ABSENT"; hoursWorked: number } => Boolean(a.workerId));
+  if (sampleAttendance.length) {
+    await db
+      .insert(attendance)
+      .values(sampleAttendance.map((a) => ({ ...a, attendanceDate: today })))
+      .onConflictDoNothing({ target: [attendance.attendanceDate, attendance.workerId] });
+  }
+  const [{ pe }] = await db.select({ pe: count() }).from(productionEntries).where(eq(productionEntries.entryDate, today));
+  const [{ at }] = await db.select({ at: count() }).from(attendance).where(eq(attendance.attendanceDate, today));
+  console.log(`production (${today}): ${pe} entries, ${at} attendance rows`);
 
   // Clears this process's cache only; a running server keeps its own cache until restart.
   invalidatePermissionCache();
