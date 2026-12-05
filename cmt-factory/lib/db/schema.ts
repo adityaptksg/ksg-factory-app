@@ -47,6 +47,7 @@ export const WAGE_TYPES = ["DAILY", "PIECE_RATE"] as const;
 export const ASSET_CONDITION = ["GOOD", "FAIR", "POOR", "DISPOSED"] as const;
 export const PAYROLL_STATUS = ["DRAFT", "FINALIZED", "PAID"] as const;
 export const INVOICE_STATUS = ["DRAFT", "SENT", "PARTIAL", "PAID", "VOID"] as const;
+export const EXPENSE_CATEGORIES = ["Utilities", "Rent", "Machine Repair", "Supplies", "Petty Cash", "Other"] as const;
 
 /* ------------------------------------------------------------------ */
 /* 1. SETTINGS / PERMISSIONS                                           */
@@ -393,6 +394,7 @@ export const payrollItems = sqliteTable(
     deduction: real("deduction").notNull().default(0),
     netAmount: real("net_amount").notNull().default(0),      // 🔒 SENSITIVE
     note: text("note"),
+    isPaid: integer("is_paid", { mode: "boolean" }).notNull().default(false),
   },
   (t) => [
     uniqueIndex("payroll_item_uq").on(t.periodId, t.workerId),
@@ -417,6 +419,7 @@ export const invoices = sqliteTable(
     paidAmount: real("paid_amount").notNull().default(0),
     status: text("status", { enum: INVOICE_STATUS }).notNull().default("DRAFT"),
     notes: text("notes"),
+    paymentNotes: text("payment_notes"),
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

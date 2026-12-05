@@ -34,11 +34,15 @@ export const SUPERVISOR_DEFAULTS: PermissionKey[] = [
 
 export type Role = "OWNER" | "ADMIN" | "SUPERVISOR";
 
+const OWNER_ONLY_PREFIXES = ["finance.", "settings."];
+
 const cache = new Map<Role, Set<string>>();
 export function invalidatePermissionCache() { cache.clear(); }
 
 export async function hasPermission(role: Role, key: PermissionKey): Promise<boolean> {
-  // OWNER and ADMIN hold every permission, unconditionally.
+  // Finance and Settings are OWNER-only, unconditionally (Loop 4). Not editable via role_permissions.
+  if (OWNER_ONLY_PREFIXES.some((p) => key.startsWith(p))) return role === "OWNER";
+  // OWNER and ADMIN hold every other permission, unconditionally.
   // Hard-coded on purpose: the owner can never lock themselves out.
   if (role === "OWNER" || role === "ADMIN") return true;
 

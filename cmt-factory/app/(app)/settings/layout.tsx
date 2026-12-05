@@ -1,6 +1,6 @@
-import { requireRole } from "@/lib/guards";
+import { requireOwner } from "@/lib/guards";
 
-export default async function GuardedLayout({ children }: { children: React.ReactNode }) {
-  await requireRole(["OWNER", "ADMIN"]);
+export default async function SettingsLayout({ children }: { children: React.ReactNode }) {
+  await requireOwner();
   return <>{children}</>;
 }

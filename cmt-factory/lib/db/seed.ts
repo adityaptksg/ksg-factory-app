@@ -5,7 +5,7 @@
 import { and, count, eq, inArray, sql } from "drizzle-orm";
 import { db } from "./index";
 import {
-  attendance, buyers, lineBalanceOperations, lineBalanceSheets, machines, orders, permissions, productionEntries,
+  attendance, buyers, expenses, invoices, lineBalanceOperations, lineBalanceSheets, machines, orders, permissions, productionEntries,
   rolePermissions, user, workers,
 } from "./schema";
 import { auth } from "../auth";
@@ -203,6 +203,44 @@ async function main() {
   const [{ pe }] = await db.select({ pe: count() }).from(productionEntries).where(eq(productionEntries.entryDate, today));
   const [{ at }] = await db.select({ at: count() }).from(attendance).where(eq(attendance.attendanceDate, today));
   console.log(`production (${today}): ${pe} entries, ${at} attendance rows`);
+
+  // 8. Finance sample data (idempotent): two expenses dated today, one part-paid invoice for PO-2024-001.
+  const sampleExpenses = [
+    { category: "Utilities", description: "Electricity Bill", amount: 1500000, paymentMethod: "Bank transfer" },
+    { category: "Machine Repair", description: "Sewing machine repair", amount: 500000, paymentMethod: "Cash" },
+  ];
+  for (const e of sampleExpenses) {
+    const found = await db.select({ id: expenses.id }).from(expenses).where(eq(expenses.description, e.description)).limit(1);
+    if (found.length === 0) await db.insert(expenses).values({ ...e, expenseDate: today });
+  }
+  const [poRow] = await db
+    .select({ quantity: orders.quantity, cmtRate: orders.cmtRate })
+    .from(orders)
+    .where(eq(orders.id, po.id))
+    .limit(1);
+  const invoiceTotal = poRow.quantity * (poRow.cmtRate ?? 0); // 1,000 pcs × Rp 25,000 = Rp 25,000,000
+  await db
+    .insert(invoices)
+    .values({
+      invoiceNumber: "INV-PO-2024-001",
+      orderId: po.id,
+      buyerId: nordika.id,
+      issueDate: today,
+      quantity: poRow.quantity,
+      rate: poRow.cmtRate ?? 0,
+      subtotal: invoiceTotal,
+      total: invoiceTotal,
+      paidAmount: 10000000,
+      status: "PARTIAL",
+      paymentNotes: `${today}: Rp 10,000,000 (Initial deposit)`,
+    })
+    .onConflictDoNothing({ target: invoices.invoiceNumber });
+  const [{ ex }] = await db.select({ ex: count() }).from(expenses);
+  const [inv] = await db
+    .select({ total: invoices.total, paid: invoices.paidAmount, status: invoices.status })
+    .from(invoices)
+    .where(eq(invoices.invoiceNumber, "INV-PO-2024-001"));
+  console.log(`finance: ${ex} expenses, INV-PO-2024-001 total ${inv.total} paid ${inv.paid} (${inv.status})`);
 
   // Clears this process's cache only; a running server keeps its own cache until restart.
   invalidatePermissionCache();
