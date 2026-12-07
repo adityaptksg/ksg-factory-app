@@ -1,9 +1,15 @@
+import Link from "next/link";
+import { ClipboardList, Printer } from "lucide-react";
 import { requireUser } from "@/lib/guards";
 import { hasPermission, type Role } from "@/lib/permissions";
 import { listOrders } from "@/lib/data/orders";
 import { listBuyerOptions } from "@/lib/data/buyers";
 import { ORDER_STATUS_LABELS, formatDate, formatNumber } from "@/lib/orders-labels";
 import { formatIDR } from "@/lib/resources-labels";
+import { ORDER_STATUS_TONES, fabricTone } from "@/lib/status-tones";
+import { cn } from "@/lib/utils";
+import { buttonVariants } from "@/components/ui/button";
+import { TableEmpty } from "@/components/empty-state";
 import { Badge } from "@/components/ui/badge";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
@@ -24,15 +30,17 @@ export default async function OrdersPage() {
     listOrders(canSeePrices),
     canWrite ? listBuyerOptions() : Promise.resolve([]),
   ]);
-  const colCount = 7 + (canSeePrices ? 2 : 0) + (canWrite ? 1 : 0);
+  const colCount = 8 + (canSeePrices ? 2 : 0);
 
   return (
     <>
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold">Orders</h1>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <p className="text-sm text-muted-foreground">
+          {rows.length} {rows.length === 1 ? "order" : "orders"}, newest first. Print any order as a work order for the floor.
+        </p>
         {canWrite && <AddOrderButton buyerOptions={buyerOptions} canSeePrices={canSeePrices} />}
       </div>
-      <Table className="mt-6">
+      <Table className="mt-4">
         <TableHeader>
           <TableRow>
             <TableHead>PO Number</TableHead>
@@ -44,16 +52,17 @@ export default async function OrdersPage() {
             {canSeePrices && <TableHead className="text-right">CMT Rate</TableHead>}
             {canSeePrices && <TableHead className="text-right">Total Value</TableHead>}
             <TableHead>Status</TableHead>
-            {canWrite && <TableHead className="w-16"><span className="sr-only">Actions</span></TableHead>}
+            <TableHead className="w-24 text-right"><span className="sr-only">Actions</span></TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {rows.length === 0 && (
-            <TableRow>
-              <TableCell colSpan={colCount} className="py-8 text-center text-muted-foreground">
-                No orders yet.
-              </TableCell>
-            </TableRow>
+            <TableEmpty
+              colSpan={colCount}
+              icon={ClipboardList}
+              title="No orders yet"
+              hint={canWrite ? "Add a PO to start planning cutting, line balance and output." : "Orders appear here once the office adds a PO."}
+            />
           )}
           {rows.map((o) => {
             // Present only when the query selected them (canSeePrices).
@@ -65,7 +74,7 @@ export default async function OrdersPage() {
                 <TableCell>{o.styleCode || "—"}</TableCell>
                 <TableCell className="text-right tabular-nums">{formatNumber(o.quantity)}</TableCell>
                 <TableCell>
-                  <Badge variant={o.isFabricReceived ? "secondary" : "outline"}>
+                  <Badge variant={fabricTone(o.isFabricReceived)}>
                     {o.isFabricReceived ? "Received" : "Pending"}
                   </Badge>
                 </TableCell>
@@ -80,11 +89,20 @@ export default async function OrdersPage() {
                   {canUpdateStatus ? (
                     <OrderStatusSelect orderId={o.id} poNumber={o.poNumber} status={o.status} />
                   ) : (
-                    <Badge variant="outline">{ORDER_STATUS_LABELS[o.status]}</Badge>
+                    <Badge variant={ORDER_STATUS_TONES[o.status]}>{ORDER_STATUS_LABELS[o.status]}</Badge>
                   )}
                 </TableCell>
-                {canWrite && (
-                  <TableCell>
+                <TableCell>
+                  <div className="flex items-center justify-end gap-1">
+                    <Link
+                      href={`/orders/${o.id}/print`}
+                      title={`Print work order ${o.poNumber}`}
+                      aria-label={`Print work order ${o.poNumber}`}
+                      className={cn(buttonVariants({ variant: "ghost", size: "icon" }))}
+                    >
+                      <Printer aria-hidden />
+                    </Link>
+                    {canWrite && (
                     <EditOrderButton
                       buyerOptions={buyerOptions}
                       canSeePrices={canSeePrices}
@@ -99,8 +117,9 @@ export default async function OrdersPage() {
                         ...(pricing ? { cmtRate: pricing.cmtRate } : {}),
                       }}
                     />
-                  </TableCell>
-                )}
+                    )}
+                  </div>
+                </TableCell>
               </TableRow>
             );
           })}

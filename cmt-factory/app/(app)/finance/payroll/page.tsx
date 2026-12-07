@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Printer } from "lucide-react";
 import { requireOwner } from "@/lib/guards";
 import { findPayrollPeriod, listPayrollPeriods } from "@/lib/data/finance";
 import { PAYROLL_STATUS_LABELS, resolveRange } from "@/lib/finance-labels";
@@ -6,6 +7,9 @@ import { toDateInput } from "@/lib/orders-labels";
 import { formatBusinessDate } from "@/lib/production-labels";
 import { formatIDR } from "@/lib/resources-labels";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import { EmptyState } from "@/components/empty-state";
+import { PAYROLL_STATUS_TONES } from "@/lib/status-tones";
 import {
   Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
@@ -28,9 +32,20 @@ export default async function PayrollPage({
     <section aria-labelledby="payroll-heading" className="grid gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <DateRangeFilter start={start} end={end} />
-        {(!current || status === "DRAFT") && (
-          <GeneratePayrollButton start={start} end={end} recalculate={status === "DRAFT"} />
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {current && (
+            <Link
+              href={`/finance/payroll/print?start=${start}&end=${end}`}
+              className={buttonVariants({ variant: "outline", size: "lg" })}
+            >
+              <Printer aria-hidden />
+              Print payroll and payslips
+            </Link>
+          )}
+          {(!current || status === "DRAFT") && (
+            <GeneratePayrollButton start={start} end={end} recalculate={status === "DRAFT"} />
+          )}
+        </div>
       </div>
 
       <div>
@@ -39,14 +54,17 @@ export default async function PayrollPage({
             Payroll for {formatBusinessDate(start)} to {formatBusinessDate(end)}
           </h2>
           {status && (
-            <Badge variant={status === "DRAFT" ? "outline" : "secondary"}>{PAYROLL_STATUS_LABELS[status]}</Badge>
+            <Badge variant={PAYROLL_STATUS_TONES[status]}>{PAYROLL_STATUS_LABELS[status]}</Badge>
           )}
         </div>
 
         {!current ? (
-          <p className="rounded-md border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
-            No payroll period for these dates yet. Choose the dates and select Generate Payroll.
-          </p>
+          <div className="rounded-lg bg-card ring-1 ring-border">
+            <EmptyState
+              title="No payroll for these dates yet"
+              hint="Choose the dates, then select Generate Payroll to calculate pay from attendance and output."
+            />
+          </div>
         ) : (
           <>
             <Table>
@@ -100,7 +118,7 @@ export default async function PayrollPage({
                 >
                   {formatBusinessDate(p.periodStart)} to {formatBusinessDate(p.periodEnd)}
                 </Link>
-                <Badge variant="outline">{PAYROLL_STATUS_LABELS[p.status]}</Badge>
+                <Badge variant={PAYROLL_STATUS_TONES[p.status]}>{PAYROLL_STATUS_LABELS[p.status]}</Badge>
                 <span className="tabular-nums text-muted-foreground">{formatIDR(p.totalAmount)}</span>
               </li>
             ))}

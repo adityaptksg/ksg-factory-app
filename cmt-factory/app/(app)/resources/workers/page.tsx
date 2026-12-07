@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
+import { TableEmpty } from "@/components/empty-state";
 import { AddWorkerButton } from "@/components/resources/worker-form-dialog";
 import { WorkerRowActions } from "@/components/resources/worker-row-actions";
 
@@ -35,11 +36,7 @@ export default async function WorkersPage() {
         </TableHeader>
         <TableBody>
           {rows.length === 0 && (
-            <TableRow>
-              <TableCell colSpan={canWrite ? 7 : 4} className="py-8 text-center text-muted-foreground">
-                No workers yet.
-              </TableCell>
-            </TableRow>
+            <TableEmpty colSpan={canWrite ? 7 : 4} title="No workers yet" hint="Add operators to assign them to machines, attendance and payroll." />
           )}
           {rows.map((w) => {
             // Present only when the query selected them (canWrite).
@@ -50,7 +47,7 @@ export default async function WorkersPage() {
                 <TableCell className="font-medium">{w.name}</TableCell>
                 <TableCell>{w.skill || "—"}</TableCell>
                 <TableCell>
-                  <Badge variant={w.isActive ? "secondary" : "outline"}>{w.isActive ? "Active" : "Inactive"}</Badge>
+                  <Badge variant={w.isActive ? "success" : "neutral"}>{w.isActive ? "Active" : "Inactive"}</Badge>
                 </TableCell>
                 {wage && (
                   <>

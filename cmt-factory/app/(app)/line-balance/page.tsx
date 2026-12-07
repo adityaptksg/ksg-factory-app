@@ -1,3 +1,4 @@
+import { ChartNoAxesGantt, ListPlus } from "lucide-react";
 import { requireUser } from "@/lib/guards";
 import { hasPermission, type Role } from "@/lib/permissions";
 import { listActiveOrderOptions } from "@/lib/data/orders";
@@ -7,7 +8,10 @@ import { ORDER_STATUS_LABELS, formatNumber } from "@/lib/orders-labels";
 import { MACHINE_TYPE_LABELS } from "@/lib/resources-labels";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import { ORDER_STATUS_TONES } from "@/lib/status-tones";
+import { EmptyState, TableEmpty } from "@/components/empty-state";
+import { PrintButton } from "@/components/print/print-button";
+import { PrintHeader, SignatureLines, formatPrintDate } from "@/components/print/print-parts";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
@@ -33,84 +37,106 @@ export default async function LineBalancePage({
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Line Balance</h1>
-      <div className="mt-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <OrderSelector options={orderOptions} selectedId={data ? data.order.id : null} />
+        {data && <PrintButton label="Print chart / PDF" />}
       </div>
 
       {!data && (
-        <Card className="mt-6">
-          <CardContent className="pt-6 text-sm text-muted-foreground">
-            {orderId
-              ? "Order not found. Select an active order above."
-              : orderOptions.length === 0
-                ? "No active orders. Add a PO on the Orders page first."
-                : "Select an order to view and edit its line balance."}
-          </CardContent>
-        </Card>
+        <div className="mt-6 rounded-lg bg-card ring-1 ring-border">
+          <EmptyState
+            icon={ChartNoAxesGantt}
+            title={orderId ? "Order not found" : orderOptions.length === 0 ? "No active orders" : "Choose an order"}
+            hint={
+              orderId
+                ? "It may have been delivered or removed. Select an active order above."
+                : orderOptions.length === 0
+                  ? "Add a PO on the Orders page first, then build its line balance here."
+                  : "Select an order above to see its operation breakdown, targets and bottleneck."
+            }
+          />
+        </div>
       )}
 
       {data && (
-        <section className="mt-6 grid gap-6" aria-labelledby="sheet-heading">
-          <div className="flex flex-wrap items-start justify-between gap-6">
+        <section className="mt-6 grid gap-6 print:mt-0 print:gap-4" aria-labelledby="sheet-heading">
+          <PrintHeader
+            title="Line Balance Chart"
+            subtitle="For the sewing floor"
+            reference={data.order.poNumber}
+            printedAt={formatPrintDate()}
+          />
+
+          <div className="flex flex-wrap items-start justify-between gap-6 rounded-lg bg-card p-4 ring-1 ring-border sm:p-5 print:rounded-none print:p-0 print:ring-0">
             <div>
-              <h2 id="sheet-heading" className="font-mono text-lg font-medium">{data.order.poNumber}</h2>
-              <dl className="mt-1 flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
-                <div><dt className="inline">Style: </dt><dd className="inline text-foreground">{data.order.styleCode || "—"}</dd></div>
-                <div><dt className="inline">Buyer: </dt><dd className="inline text-foreground">{data.order.buyerName ?? "—"}</dd></div>
-                <div><dt className="inline">Qty: </dt><dd className="inline tabular-nums text-foreground">{formatNumber(data.order.quantity)} pcs</dd></div>
-                <div><dt className="inline">Status: </dt><dd className="inline text-foreground">{ORDER_STATUS_LABELS[data.order.status]}</dd></div>
+              <h2 id="sheet-heading" className="font-mono text-lg font-semibold">{data.order.poNumber}</h2>
+              <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
+                <div><dt className="inline">Style: </dt><dd className="inline font-medium text-foreground">{data.order.styleCode || "—"}</dd></div>
+                <div><dt className="inline">Buyer: </dt><dd className="inline font-medium text-foreground">{data.order.buyerName ?? "—"}</dd></div>
+                <div><dt className="inline">Qty: </dt><dd className="inline font-medium tabular-nums text-foreground">{formatNumber(data.order.quantity)} pcs</dd></div>
+                <div className="flex items-center gap-1.5">
+                  <dt className="inline">Status: </dt>
+                  <dd className="inline"><Badge variant={ORDER_STATUS_TONES[data.order.status]}>{ORDER_STATUS_LABELS[data.order.status]}</Badge></dd>
+                </div>
+                <div className="hidden print:block"><dt className="inline">Shift: </dt><dd className="inline font-medium tabular-nums text-foreground">{formatNumber(data.shiftHours)} h</dd></div>
+                <div className="hidden print:block"><dt className="inline">Efficiency: </dt><dd className="inline font-medium tabular-nums text-foreground">{formatNumber(data.efficiencyFactor * 100, 0)}%</dd></div>
               </dl>
             </div>
-            <SheetSettingsForm
-              orderId={data.order.id}
-              shiftHours={data.shiftHours}
-              efficiencyFactor={data.efficiencyFactor}
-              canWrite={canWrite}
-            />
+            <div className="print:hidden">
+              <SheetSettingsForm
+                orderId={data.order.id}
+                shiftHours={data.shiftHours}
+                efficiencyFactor={data.efficiencyFactor}
+                canWrite={canWrite}
+              />
+            </div>
           </div>
 
           <div>
-            <div className="mb-3 flex items-center justify-between gap-4">
-              <h3 className="font-medium">Operations</h3>
+            <div className="mb-3 flex items-center justify-between gap-4 print:hidden">
+              <h3 className="text-base font-semibold">Operations</h3>
               {canWrite && <AddOperationButton orderId={data.order.id} workerOptions={workerOptions} />}
             </div>
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-12">Seq</TableHead>
-                  <TableHead>Operation Name</TableHead>
+                  <TableHead className="w-12 text-right">Seq</TableHead>
+                  <TableHead>Process</TableHead>
                   <TableHead>Machine</TableHead>
                   <TableHead>Worker</TableHead>
-                  <TableHead className="text-right">Time (sec)</TableHead>
-                  <TableHead className="text-right">PCS/HOUR</TableHead>
-                  <TableHead className="text-right">TTL OUTPUT</TableHead>
-                  <TableHead className="text-right">TARGET O/P</TableHead>
-                  <TableHead className="text-right">DAYS FINISH</TableHead>
-                  {canWrite && <TableHead className="w-12"><span className="sr-only">Actions</span></TableHead>}
+                  <TableHead className="text-right">Sec/Pc</TableHead>
+                  <TableHead className="text-right">Pcs/Hr</TableHead>
+                  <TableHead className="text-right">Total O/P</TableHead>
+                  <TableHead className="text-right">Target O/P</TableHead>
+                  <TableHead className="text-right">Days Finish</TableHead>
+                  {canWrite && <TableHead className="w-12 print:hidden"><span className="sr-only">Actions</span></TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {data.operations.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={canWrite ? 10 : 9} className="py-8 text-center text-muted-foreground">
-                      No operations yet.
-                    </TableCell>
-                  </TableRow>
+                  <TableEmpty
+                    colSpan={canWrite ? 10 : 9}
+                    icon={ListPlus}
+                    title="No operations yet"
+                    hint={canWrite ? "Add each sewing step with its machine and seconds per piece." : "Operations appear once a supervisor adds them."}
+                  />
                 )}
                 {data.operations.map((op, i) => {
                   const isBottleneck = op.id === data.bottleneckId;
                   return (
                     <TableRow
                       key={op.id}
-                      className={cn(isBottleneck && "bg-red-50 hover:bg-red-100 dark:bg-red-950 dark:hover:bg-red-900")}
+                      className={cn(
+                        isBottleneck &&
+                          "bg-red-50 even:bg-red-50 hover:bg-red-100 print:font-semibold print:even:bg-red-50 [&>td:first-child]:shadow-[inset_3px_0_0_var(--color-red-600)]",
+                      )}
                       data-bottleneck={isBottleneck || undefined}
                     >
-                      <TableCell className="tabular-nums">{i + 1}</TableCell>
+                      <TableCell className="text-right tabular-nums text-muted-foreground">{i + 1}</TableCell>
                       <TableCell className="font-medium">
                         {op.name}
                         {isBottleneck && (
-                          <Badge variant="destructive" className="ml-2">Bottleneck</Badge>
+                          <Badge variant="danger" className="ml-2">Bottleneck</Badge>
                         )}
                       </TableCell>
                       <TableCell>{MACHINE_TYPE_LABELS[op.machineType]}</TableCell>
@@ -119,9 +145,9 @@ export default async function LineBalancePage({
                       <TableCell className="text-right tabular-nums">{formatNumber(op.metrics.pcsPerHour)}</TableCell>
                       <TableCell className="text-right tabular-nums">{formatNumber(op.metrics.ttlOutput)}</TableCell>
                       <TableCell className="text-right tabular-nums">{formatNumber(op.metrics.targetOp)}</TableCell>
-                      <TableCell className="text-right font-medium tabular-nums">{formatNumber(op.metrics.daysFinish)}</TableCell>
+                      <TableCell className="text-right font-semibold tabular-nums">{formatNumber(op.metrics.daysFinish)}</TableCell>
                       {canWrite && (
-                        <TableCell>
+                        <TableCell className="print:hidden">
                           <OperationRowActions
                             orderId={data.order.id}
                             workerOptions={workerOptions}
@@ -141,9 +167,10 @@ export default async function LineBalancePage({
               </TableBody>
             </Table>
             <p className="mt-3 text-xs text-muted-foreground">
-              PCS/HOUR = 3600 ÷ time · TTL OUTPUT = PCS/HOUR × shift hours · TARGET O/P = TTL OUTPUT × efficiency ·
-              DAYS FINISH = order qty ÷ TARGET O/P. The bottleneck is the operation with the most days to finish.
+              Pcs/Hr = 3600 ÷ Sec/Pc. Total O/P = Pcs/Hr × shift hours. Target O/P = Total O/P × efficiency.
+              Days Finish = order qty ÷ Target O/P. The bottleneck is the operation with the most days to finish.
             </p>
+            <SignatureLines className="hidden print:grid" labels={["Prepared by", "Line supervisor"]} />
           </div>
         </section>
       )}

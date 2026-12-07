@@ -51,3 +51,38 @@ export async function listActiveOrderOptions() {
     .where(inArray(orders.status, ACTIVE_ORDER_STATUS))
     .orderBy(desc(orders.createdAt), asc(orders.poNumber));
 }
+
+/**
+ * One order for the printed work order. Same rule as listOrders: cmtRate and totalValue
+ * are only selected when includePricing is true, so the floor copy can never carry them.
+ */
+export async function getOrderForPrint(id: string, includePricing: boolean) {
+  const base = {
+    id: orders.id,
+    poNumber: orders.poNumber,
+    buyerName: buyers.name,
+    styleCode: orders.styleCode,
+    description: orders.description,
+    quantity: orders.quantity,
+    isFabricReceived: orders.isFabricReceived,
+    fabricReceivedMeters: orders.fabricReceivedMeters,
+    orderDate: orders.orderDate,
+    deadline: orders.deadline,
+    status: orders.status,
+  };
+  const cols = includePricing
+    ? {
+        ...base,
+        cmtRate: orders.cmtRate,
+        totalValue: sql<number | null>`(${orders.quantity} * ${orders.cmtRate})`,
+      }
+    : base;
+
+  const [row] = await db
+    .select(cols)
+    .from(orders)
+    .leftJoin(buyers, eq(orders.buyerId, buyers.id))
+    .where(eq(orders.id, id))
+    .limit(1);
+  return row ?? null;
+}

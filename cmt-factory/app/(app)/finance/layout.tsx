@@ -6,11 +6,10 @@ export default async function FinanceLayout({ children }: { children: React.Reac
   await requireOwner();
   return (
     <>
-      <h1 className="text-2xl font-semibold">Finance</h1>
-      <Suspense fallback={<div className="mt-4 h-[41px] border-b" />}>
+      <Suspense fallback={<div className="h-[41px] border-b" />}>
         <FinanceTabs />
       </Suspense>
-      <div className="mt-6">{children}</div>
+      <div className="mt-6 print:mt-0">{children}</div>
     </>
   );
 }

@@ -6,6 +6,7 @@ import { WORKER_SECTION_LABELS, formatBusinessDate, parseDateParam } from "@/lib
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
+import { TableEmpty } from "@/components/empty-state";
 import { DateFilter } from "@/components/production/production-filters";
 import { AttendanceControls } from "@/components/production/attendance-controls";
 
@@ -43,11 +44,7 @@ export default async function ProductionAttendancePage({
           </TableHeader>
           <TableBody>
             {rows.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">
-                  No active workers. Add workers under Resources first.
-                </TableCell>
-              </TableRow>
+              <TableEmpty colSpan={4} title="No active workers" hint="Add workers under Resources first." />
             )}
             {rows.map((r) => (
               <TableRow key={r.workerId}>

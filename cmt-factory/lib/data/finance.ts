@@ -180,3 +180,47 @@ export async function getProfitSummary(start: string, end: string) {
   const opsExpenses = Number(exp.v);
   return { revenue, payroll, opsExpenses, netProfit: revenue - payroll - opsExpenses };
 }
+
+/**
+ * Everything the printed buyer invoice needs for one order: order and buyer details,
+ * value (qty × CMT rate) and the non-void invoices with their payment log.
+ */
+export async function getInvoiceStatement(orderId: string) {
+  const [order] = await db
+    .select({
+      id: orders.id,
+      poNumber: orders.poNumber,
+      styleCode: orders.styleCode,
+      description: orders.description,
+      quantity: orders.quantity,
+      cmtRate: orders.cmtRate,
+      totalValue: sql<number>`(${orders.quantity} * COALESCE(${orders.cmtRate}, 0))`,
+      deadline: orders.deadline,
+      buyerName: buyers.name,
+      buyerContact: buyers.contactName,
+      buyerAddress: buyers.address,
+      buyerPhone: buyers.phone,
+      buyerEmail: buyers.email,
+    })
+    .from(orders)
+    .leftJoin(buyers, eq(orders.buyerId, buyers.id))
+    .where(eq(orders.id, orderId))
+    .limit(1);
+  if (!order) return null;
+
+  const invoiceRows = await db
+    .select({
+      id: invoices.id,
+      invoiceNumber: invoices.invoiceNumber,
+      issueDate: invoices.issueDate,
+      dueDate: invoices.dueDate,
+      paidAmount: invoices.paidAmount,
+      paymentNotes: invoices.paymentNotes,
+    })
+    .from(invoices)
+    .where(and(eq(invoices.orderId, orderId), ne(invoices.status, "VOID")))
+    .orderBy(asc(invoices.createdAt));
+
+  const paidAmount = invoiceRows.reduce((sum, r) => sum + Number(r.paidAmount), 0);
+  return { order: { ...order, totalValue: Number(order.totalValue) }, invoices: invoiceRows, paidAmount };
+}

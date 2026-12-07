@@ -4,9 +4,11 @@ import { listMachines } from "@/lib/data/machines";
 import { listWorkerOptions } from "@/lib/data/workers";
 import { MACHINE_STATUS_LABELS, MACHINE_TYPE_LABELS } from "@/lib/resources-labels";
 import { Badge } from "@/components/ui/badge";
+import { MACHINE_STATUS_TONES } from "@/lib/status-tones";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
+import { TableEmpty } from "@/components/empty-state";
 import { AddMachineButton } from "@/components/resources/machine-form-dialog";
 import { MachineRowActions } from "@/components/resources/machine-row-actions";
 import { MachineStatusSelect } from "@/components/resources/machine-status-select";
@@ -41,11 +43,7 @@ export default async function MachinesPage() {
         </TableHeader>
         <TableBody>
           {rows.length === 0 && (
-            <TableRow>
-              <TableCell colSpan={canWrite ? 5 : 4} className="py-8 text-center text-muted-foreground">
-                No machines yet.
-              </TableCell>
-            </TableRow>
+            <TableEmpty colSpan={canWrite ? 5 : 4} title="No machines yet" hint="Add sewing machines to track their status and who runs them." />
           )}
           {rows.map((m) => (
             <TableRow key={m.id}>
@@ -61,7 +59,7 @@ export default async function MachinesPage() {
                 {canUpdateStatus ? (
                   <MachineStatusSelect machineId={m.id} code={m.code} status={m.status} />
                 ) : (
-                  <Badge variant="outline">{MACHINE_STATUS_LABELS[m.status]}</Badge>
+                  <Badge variant={MACHINE_STATUS_TONES[m.status]}>{MACHINE_STATUS_LABELS[m.status]}</Badge>
                 )}
               </TableCell>
               <TableCell>{m.assignedWorkerName ?? <span className="text-muted-foreground">Unassigned</span>}</TableCell>

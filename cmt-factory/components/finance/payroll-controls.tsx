@@ -148,7 +148,7 @@ export function PayrollRow({ item, status }: { item: PayrollRowItem; status: "DR
       </TableCell>
       <TableCell className="text-right font-semibold tabular-nums">{formatIDR(item.netAmount)}</TableCell>
       <TableCell>
-        <Badge variant={item.isPaid ? "secondary" : "outline"}>{item.isPaid ? "Paid" : "Unpaid"}</Badge>
+        <Badge variant={item.isPaid ? "success" : "neutral"}>{item.isPaid ? "Paid" : "Unpaid"}</Badge>
       </TableCell>
       <TableCell className="text-right">
         {!item.isPaid && (

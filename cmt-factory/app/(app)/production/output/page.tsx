@@ -11,6 +11,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
+import { TableEmpty } from "@/components/empty-state";
 import { DateFilter, OrderFilter } from "@/components/production/production-filters";
 import { AddEntryButton, EntryRowActions, type EntryFormOptions } from "@/components/production/entry-form-dialog";
 
@@ -93,11 +94,7 @@ export default async function ProductionOutputPage({
           </TableHeader>
           <TableBody>
             {rows.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={colCount} className="py-8 text-center text-muted-foreground">
-                  No output recorded for this date{orderId ? " and order" : ""}.
-                </TableCell>
-              </TableRow>
+              <TableEmpty colSpan={colCount} title={`No output recorded for this date${orderId ? " and order" : ""}`} hint="Select Add Entry to log what each line stitched." />
             )}
             {rows.map((r) => (
               <TableRow key={r.id}>

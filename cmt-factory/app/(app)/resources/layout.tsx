@@ -5,7 +5,6 @@ export default async function ResourcesLayout({ children }: { children: React.Re
   await requireUser();
   return (
     <>
-      <h1 className="text-2xl font-semibold">Resources</h1>
       <ResourceTabs />
       <div className="mt-6">{children}</div>
     </>

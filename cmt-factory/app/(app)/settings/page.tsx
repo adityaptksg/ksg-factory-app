@@ -16,12 +16,14 @@ export default async function SettingsPage() {
 
   return (
     <>
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold">Settings</h1>
-        <AddUserButton />
-      </div>
-      <section aria-labelledby="users-heading" className="mt-6">
-        <h2 id="users-heading" className="mb-3 text-lg font-medium">Users</h2>
+      <section aria-labelledby="users-heading">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 id="users-heading" className="text-base font-semibold">Users</h2>
+            <p className="text-sm text-muted-foreground">People who can sign in, and what they can see.</p>
+          </div>
+          <AddUserButton />
+        </div>
         <Table>
           <TableHeader>
             <TableRow>
@@ -43,9 +45,9 @@ export default async function SettingsPage() {
                     {isSelf && <span className="ml-2 text-xs text-muted-foreground">(you)</span>}
                   </TableCell>
                   <TableCell>{u.email}</TableCell>
-                  <TableCell><Badge variant="outline">{ROLE_LABELS[role]}</Badge></TableCell>
+                  <TableCell><Badge variant={role === "OWNER" ? "warning" : role === "ADMIN" ? "violet" : "info"}>{ROLE_LABELS[role]}</Badge></TableCell>
                   <TableCell>
-                    <Badge variant={u.banned ? "destructive" : "secondary"}>{u.banned ? "Banned" : "Active"}</Badge>
+                    <Badge variant={u.banned ? "danger" : "success"}>{u.banned ? "Banned" : "Active"}</Badge>
                   </TableCell>
                   <TableCell>
                     <UserRowActions

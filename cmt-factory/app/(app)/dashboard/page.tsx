@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, ClipboardCheck, ClipboardList, PenLine } from "lucide-react";
+import { AlertTriangle, ArrowRight, CircleCheck } from "lucide-react";
 import { requireUser } from "@/lib/guards";
 import { getFinancialSnapshot, getOperationsData } from "@/lib/data/dashboard";
 import { ORDER_STATUS_LABELS, formatDate, formatNumber, toDateInput } from "@/lib/orders-labels";
 import { formatBusinessDate } from "@/lib/production-labels";
 import { MACHINE_STATUS_LABELS } from "@/lib/resources-labels";
 import { cn } from "@/lib/utils";
+import { MACHINE_STATUS_TONES, ORDER_STATUS_TONES } from "@/lib/status-tones";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,6 +14,7 @@ import { Progress } from "@/components/ui/progress";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
+import { TableEmpty } from "@/components/empty-state";
 
 // Live data on every request: no static rendering, no data cache.
 export const dynamic = "force-dynamic";
@@ -49,10 +51,7 @@ export default async function DashboardPage({
 
   return (
     <div className="grid gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Dashboard</h1>
-        <p className="text-muted-foreground">Factory status for {formatBusinessDate(today)}</p>
-      </div>
+      <p className="text-sm text-muted-foreground">Factory status for {formatBusinessDate(today)}</p>
 
       {denied === "1" && (
         <div
@@ -135,11 +134,7 @@ export default async function DashboardPage({
               </TableHeader>
               <TableBody>
                 {activeOrders.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={5} className="py-6 text-center text-muted-foreground">
-                      No active orders.
-                    </TableCell>
-                  </TableRow>
+                  <TableEmpty colSpan={5} title="No active orders" hint="Every order has been delivered. New POs show up here." />
                 )}
                 {activeOrders.map((o) => {
                   const pct = o.quantity > 0 ? (o.totalProduced / o.quantity) * 100 : 0;
@@ -154,7 +149,7 @@ export default async function DashboardPage({
                       </TableCell>
                       <TableCell>{o.styleCode ?? "—"}</TableCell>
                       <TableCell>
-                        <Badge variant="secondary">{ORDER_STATUS_LABELS[o.status]}</Badge>
+                        <Badge variant={ORDER_STATUS_TONES[o.status]}>{ORDER_STATUS_LABELS[o.status]}</Badge>
                       </TableCell>
                       <TableCell>
                         <span
@@ -187,13 +182,15 @@ export default async function DashboardPage({
 
         <Card>
           <CardHeader>
-            <CardTitle>Alerts &amp; Quick Actions</CardTitle>
+            <CardTitle>Alerts</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-5">
             <div>
               <h3 className="mb-2 text-sm font-medium">Machine Alerts</h3>
               {machineAlerts.length === 0 ? (
-                <p className="text-sm text-muted-foreground">All machines are working.</p>
+                <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <CircleCheck className="size-4 text-emerald-600" aria-hidden /> All machines are working.
+                </p>
               ) : (
                 <ul className="grid gap-2">
                   {machineAlerts.map((m) => (
@@ -202,13 +199,7 @@ export default async function DashboardPage({
                         <span className="font-mono text-xs">{m.code}</span> {m.name}
                         {m.location && <span className="text-muted-foreground"> · {m.location}</span>}
                       </span>
-                      <Badge
-                        className={
-                          m.status === "BROKEN"
-                            ? "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300"
-                            : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-                        }
-                      >
+                      <Badge variant={MACHINE_STATUS_TONES[m.status]}>
                         {MACHINE_STATUS_LABELS[m.status]}
                       </Badge>
                     </li>
@@ -232,20 +223,6 @@ export default async function DashboardPage({
               )}
             </div>
 
-            <div>
-              <h3 className="mb-2 text-sm font-medium">Quick Actions</h3>
-              <div className="grid gap-2 sm:grid-cols-3 xl:grid-cols-1">
-                <Link href="/production/output" className={buttonVariants({ variant: "outline" })}>
-                  <PenLine aria-hidden /> Log Output
-                </Link>
-                <Link href="/production/attendance" className={buttonVariants({ variant: "outline" })}>
-                  <ClipboardCheck aria-hidden /> Mark Attendance
-                </Link>
-                <Link href="/orders" className={buttonVariants({ variant: "outline" })}>
-                  <ClipboardList aria-hidden /> Manage Orders
-                </Link>
-              </div>
-            </div>
           </CardContent>
         </Card>
       </section>

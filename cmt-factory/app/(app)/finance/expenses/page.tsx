@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import {
   Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
+import { TableEmpty } from "@/components/empty-state";
 import { DateRangeFilter } from "@/components/finance/date-range-filter";
 import { AddExpenseButton, ExpenseRowActions } from "@/components/finance/expense-form-dialog";
 
@@ -45,11 +46,7 @@ export default async function ExpensesPage({
         </TableHeader>
         <TableBody>
           {rows.length === 0 && (
-            <TableRow>
-              <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
-                No expenses in this date range.
-              </TableCell>
-            </TableRow>
+            <TableEmpty colSpan={6} title="No expenses in this date range" hint="Pick other dates above, or add an expense." />
           )}
           {rows.map((r) => (
             <TableRow key={r.id}>

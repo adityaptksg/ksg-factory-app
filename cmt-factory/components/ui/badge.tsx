@@ -18,6 +18,14 @@ const badgeVariants = cva(
         ghost:
           "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
         link: "text-primary underline-offset-4 hover:underline",
+        // Status tones: tinted fill + inset hairline, legible in print.
+        neutral: "bg-slate-100 text-slate-700 ring-1 ring-slate-500/20 ring-inset",
+        info: "bg-sky-50 text-sky-800 ring-1 ring-sky-600/25 ring-inset",
+        progress: "bg-indigo-50 text-indigo-800 ring-1 ring-indigo-600/25 ring-inset",
+        violet: "bg-violet-50 text-violet-800 ring-1 ring-violet-600/25 ring-inset",
+        success: "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-600/25 ring-inset",
+        warning: "bg-amber-50 text-amber-900 ring-1 ring-amber-600/30 ring-inset",
+        danger: "bg-red-50 text-red-800 ring-1 ring-red-600/25 ring-inset",
       },
     },
     defaultVariants: {

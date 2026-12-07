@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
+import { TableEmpty } from "@/components/empty-state";
 import { AddBuyerButton } from "@/components/resources/buyer-form-dialog";
 import { BuyerRowActions } from "@/components/resources/buyer-row-actions";
 
@@ -34,11 +35,7 @@ export default async function BuyersPage() {
         </TableHeader>
         <TableBody>
           {rows.length === 0 && (
-            <TableRow>
-              <TableCell colSpan={canWrite ? 6 : 4} className="py-8 text-center text-muted-foreground">
-                No buyers yet.
-              </TableCell>
-            </TableRow>
+            <TableEmpty colSpan={canWrite ? 6 : 4} title="No buyers yet" hint="Add the brands you sew for so orders can be linked to them." />
           )}
           {rows.map((b) => {
             const pricing = "defaultCmtRate" in b ? { defaultCmtRate: b.defaultCmtRate } : null;
@@ -46,7 +43,7 @@ export default async function BuyersPage() {
               <TableRow key={b.id}>
                 <TableCell className="font-medium">
                   {b.name}
-                  {!b.isActive && <Badge variant="outline" className="ml-2">Inactive</Badge>}
+                  {!b.isActive && <Badge variant="neutral" className="ml-2">Inactive</Badge>}
                 </TableCell>
                 <TableCell>{b.contactName ?? "—"}</TableCell>
                 <TableCell>{b.phone ?? "—"}</TableCell>
