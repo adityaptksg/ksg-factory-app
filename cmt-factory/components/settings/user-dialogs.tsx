@@ -6,6 +6,7 @@ import { MoreHorizontal, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { createUser, resetUserPassword, toggleUserActive, updateUserRole } from "@/actions/settings";
 import { ROLE_LABELS, type UserRole } from "@/lib/finance-labels";
+import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 import { toItems } from "@/lib/resources-labels";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -108,7 +109,7 @@ export function AddUserButton() {
               <Input id="email" name="email" type="email" placeholder="name@cmt.local" autoComplete="off" />
             </Field>
             <Field id="password" label="Password" error={error}>
-              <Input id="password" name="password" type="password" placeholder="At least 8 characters" autoComplete="new-password" />
+              <Input id="password" name="password" type="password" placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`} autoComplete="new-password" />
             </Field>
             <Field id="role" label="Role" error={error}>
               <FormSelect id="role" name="role" defaultValue="SUPERVISOR" items={ROLE_ITEMS} />
@@ -179,7 +180,7 @@ export function UserRowActions({ user, isSelf }: { user: SettingsUser; isSelf: b
       >
         {(error) => (
           <Field id="newPassword" label="New password" error={error}>
-            <Input id="newPassword" name="newPassword" type="password" placeholder="At least 8 characters" autoComplete="new-password" />
+            <Input id="newPassword" name="newPassword" type="password" placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`} autoComplete="new-password" />
           </Field>
         )}
       </ActionDialog>

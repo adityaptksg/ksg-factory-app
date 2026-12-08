@@ -11,8 +11,13 @@ import { defaultStatements, adminAc, userAc } from "better-auth/plugins/admin/ac
 
 export const ac = createAccessControl(defaultStatements);
 
+/**
+ * Only OWNER manages accounts. ADMIN gets no admin-API powers: with them it could call
+ * /api/auth/admin/set-role directly and make itself OWNER, bypassing the app's Owner-only
+ * Settings page. Keep this in step with adminRoles in lib/auth.ts.
+ */
 export const roles = {
   OWNER: ac.newRole({ ...adminAc.statements }),
-  ADMIN: ac.newRole({ ...adminAc.statements }),
+  ADMIN: ac.newRole({ ...userAc.statements }),
   SUPERVISOR: ac.newRole({ ...userAc.statements }),
 };

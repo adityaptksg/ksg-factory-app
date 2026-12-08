@@ -3,8 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { APIError } from "better-auth/api";
+import { eq } from "drizzle-orm";
 import { auth } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { user } from "@/lib/db/schema";
 import { assertOwner } from "@/lib/guards";
+import { clearFailures, emailKey } from "@/lib/login-throttle";
 import { logAudit } from "@/lib/audit";
 import { toActionError, type ActionResult } from "@/lib/action-result";
 import { idSchema } from "@/lib/validation/resources";
@@ -63,6 +67,9 @@ export async function resetUserPassword(userId: unknown, newPassword: unknown): 
     const id = idSchema.parse(userId);
     const data = resetPasswordSchema.parse({ newPassword });
     await auth.api.setUserPassword({ headers: await headers(), body: { userId: id, newPassword: data.newPassword } });
+    // A new password also lifts any sign-in lock from failed attempts on this account.
+    const [target] = await db.select({ email: user.email }).from(user).where(eq(user.id, id)).limit(1);
+    if (target) await clearFailures(emailKey(target.email));
     await logAudit(session, "user.reset_password", "user", id);
     return { ok: true };
   } catch (err) {

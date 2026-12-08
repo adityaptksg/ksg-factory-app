@@ -13,17 +13,18 @@ import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
-import { eq, getTableName } from "drizzle-orm";
+import { getTableName } from "drizzle-orm";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { db, sqlite } from "../lib/db";
 import {
   account, assets, attendance, auditLogs, buyers, expenses, fabricReceipts, invoices,
-  lineBalanceOperations, lineBalanceSheets, machines, orderSizes, orderStatusLogs, orders,
+  lineBalanceOperations, lineBalanceSheets, loginThrottle, machines, orderSizes, orderStatusLogs, orders,
   payrollItems, payrollPeriods, permissions, productionEntries, rolePermissions, session,
   user, verification, workers,
 } from "../lib/db/schema";
 import { PERMISSION_GROUPS, PERMISSIONS, SUPERVISOR_DEFAULTS } from "../lib/permission-catalog";
 import { backupDir } from "../lib/paths";
+import { MIN_PASSWORD_LENGTH } from "../lib/password-policy";
 
 const CONFIRM_PHRASE = "RESET PRODUCTION DATA";
 
@@ -32,7 +33,7 @@ const TABLES_IN_DELETE_ORDER = [
   productionEntries, attendance, payrollItems, payrollPeriods, expenses, invoices,
   orderStatusLogs, fabricReceipts, orderSizes, orders, lineBalanceOperations,
   lineBalanceSheets, machines, assets, workers, buyers, auditLogs, rolePermissions,
-  permissions, verification, session, account, user,
+  permissions, loginThrottle, verification, session, account, user,
 ];
 
 function fail(message: string): never {
@@ -63,7 +64,9 @@ async function main() {
   if (missing.length > 0) {
     fail(`Missing ${missing.join(", ")}. Add ${missing.length === 1 ? "it" : "them"} to cmt-factory/.env.local and run this again. Nothing was changed.`);
   }
-  if (password!.length < 8) fail("OWNER_PASSWORD must be at least 8 characters. Nothing was changed.");
+  if (password!.length < MIN_PASSWORD_LENGTH) {
+    fail(`OWNER_PASSWORD must be at least ${MIN_PASSWORD_LENGTH} characters. Nothing was changed.`);
+  }
 
   await confirm();
 
@@ -109,9 +112,9 @@ async function main() {
 
   // 5. The one and only account: the Owner. Imported here so Better Auth starts after the wipe.
   const { auth } = await import("../lib/auth");
-  await auth.api.signUpEmail({ body: { email: email!, password: password!, name: name! } });
-  await db.update(user).set({ role: "OWNER" }).where(eq(user.email, email!));
-  await db.delete(session); // signUpEmail signs the new user in; no session should outlive this script
+  // Public sign-up is disabled; a server-side admin call (no request headers) is trusted.
+  await auth.api.createUser({ body: { email: email!, password: password!, name: name!, role: "OWNER" } });
+  await db.delete(session); // belt and braces: no session should outlive this script
 
   console.log("");
   console.log("Production database is ready.");

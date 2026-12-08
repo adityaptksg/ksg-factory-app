@@ -60,7 +60,8 @@ async function main() {
     const existing = await db.select({ id: user.id }).from(user).where(eq(user.email, a.email));
     let status = "exists";
     if (existing.length === 0) {
-      await auth.api.signUpEmail({ body: { email: a.email, password: a.password, name: a.name } });
+      // Public sign-up is disabled; a server-side admin call (no request headers) is trusted.
+      await auth.api.createUser({ body: { email: a.email, password: a.password, name: a.name, role: a.role } });
       status = "created";
     }
     await db.update(user).set({ role: a.role, name: a.name }).where(eq(user.email, a.email));

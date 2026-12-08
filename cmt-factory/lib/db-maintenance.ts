@@ -16,6 +16,7 @@ import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { hashPassword } from "better-auth/crypto";
 import * as schema from "./db/schema";
 import { PERMISSION_GROUPS, PERMISSIONS, SUPERVISOR_DEFAULTS, type PermissionKey } from "./permission-catalog";
+import { MIN_PASSWORD_LENGTH } from "./password-policy";
 
 const KEEP_BACKUPS = 30;
 const DAILY_NAME = /^cmt-\d{4}-\d{2}-\d{2}\.db$/;
@@ -122,8 +123,8 @@ async function createFirstOwner(db: Db) {
     );
     return;
   }
-  if (password.length < 8) {
-    console.warn("OWNER_PASSWORD must be at least 8 characters. The Owner account was not created.");
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    console.warn(`OWNER_PASSWORD must be at least ${MIN_PASSWORD_LENGTH} characters. The Owner account was not created.`);
     return;
   }
 
