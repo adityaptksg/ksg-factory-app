@@ -6,6 +6,10 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { AddUserButton, UserRowActions } from "@/components/settings/user-dialogs";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { buttonVariants } from "@/components/ui/button";
+import { latestBackup } from "@/lib/backups";
+import { Download } from "lucide-react";
 
 const isRole = (r: string | null): r is UserRole => r === "OWNER" || r === "ADMIN" || r === "SUPERVISOR";
 
@@ -13,6 +17,7 @@ export default async function SettingsPage() {
   // Defense in depth: layouts are not re-run on every client navigation, so the page checks too.
   const session = await requireOwner();
   const users = await listUsers();
+  const backup = latestBackup();
 
   return (
     <>
@@ -61,6 +66,29 @@ export default async function SettingsPage() {
           </TableBody>
         </Table>
       </section>
+
+      <Card className="mt-8" aria-labelledby="backup-heading">
+        <CardHeader>
+          <CardTitle id="backup-heading">Database Backup</CardTitle>
+          <CardDescription>
+            A backup is made automatically every time the app is started. Backups older than 30 days are deleted.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-center justify-between gap-4">
+          <p className="text-sm text-muted-foreground">
+            {backup
+              ? <>Latest backup: <span className="font-medium text-foreground">{backup.name}</span> ({(backup.size / 1024).toFixed(1)} KB, made {backup.modifiedAt.toLocaleString("en-GB")})</>
+              : "No backup yet. One will be made the next time the app is started."}
+          </p>
+          {/* Styled link, not <Button> inside <a>: a button nested in a link is invalid HTML. */}
+          {backup && (
+            <a href="/api/backup" download className={buttonVariants()}>
+              <Download aria-hidden="true" />
+              Download Latest DB Backup
+            </a>
+          )}
+        </CardContent>
+      </Card>
     </>
   );
 }

@@ -11,6 +11,8 @@ export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   if (PUBLIC.some((p) => pathname.startsWith(p))) return NextResponse.next();
   if (!getSessionCookie(req)) {
+    // API routes (e.g. /api/backup) answer 403 instead of redirecting to the login page.
+    if (pathname.startsWith("/api/")) return new NextResponse("Forbidden", { status: 403 });
     return NextResponse.redirect(new URL("/login", req.url));
   }
   return NextResponse.next();

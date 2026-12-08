@@ -47,3 +47,7 @@ next-env.d.ts
 data/*.db
 data/*.db-*
 data/backups/
+
+# production: backups and TLS certificates (never commit)
+/backups/
+/certs/
