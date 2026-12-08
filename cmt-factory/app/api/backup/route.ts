@@ -14,6 +14,7 @@ export async function GET() {
     return new NextResponse("Forbidden", { status: 403 });
   }
 
+  // Today's backup (made at server start); if today's failed, the most recent one before it.
   const backup = latestBackup();
   if (!backup) {
     return new NextResponse("No backup found. Run \"npm run db:backup\" first.", { status: 404 });
@@ -23,9 +24,9 @@ export async function GET() {
   return new NextResponse(stream, {
     status: 200,
     headers: {
-      "Content-Type": "application/vnd.sqlite3",
+      "Content-Type": "application/x-sqlite3",
       "Content-Length": String(backup.size),
-      "Content-Disposition": `attachment; filename="${backup.name}"`,
+      "Content-Disposition": `attachment; filename="${backup.downloadName}"`,
       "Cache-Control": "no-store",
     },
   });

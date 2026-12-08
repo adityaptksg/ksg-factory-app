@@ -71,7 +71,7 @@ export default async function SettingsPage() {
         <CardHeader>
           <CardTitle id="backup-heading">Database Backup</CardTitle>
           <CardDescription>
-            A backup is made automatically every time the app is started. Backups older than 30 days are deleted.
+            One backup is made automatically each day, when the app starts. The 30 most recent backups are kept.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center justify-between gap-4">
@@ -84,7 +84,7 @@ export default async function SettingsPage() {
           {backup && (
             <a href="/api/backup" download className={buttonVariants()}>
               <Download aria-hidden="true" />
-              Download Latest DB Backup
+              Download Latest Backup
             </a>
           )}
         </CardContent>

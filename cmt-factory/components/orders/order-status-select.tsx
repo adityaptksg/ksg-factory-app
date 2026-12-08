@@ -22,6 +22,13 @@ export function OrderStatusSelect({
 }) {
   const router = useRouter();
   const [value, setValue] = useState<OrderStatus>(status);
+  // A background refresh (LiveRefresh) or another device may change the saved status:
+  // follow the server value whenever it changes.
+  const [serverStatus, setServerStatus] = useState(status);
+  if (status !== serverStatus) {
+    setServerStatus(status);
+    setValue(status);
+  }
   const [pending, start] = useTransition();
 
   function change(next: OrderStatus | null) {

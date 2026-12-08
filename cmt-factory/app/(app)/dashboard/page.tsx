@@ -15,6 +15,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { TableEmpty } from "@/components/empty-state";
+import { LiveRefresh } from "@/components/live-refresh";
 
 // Live data on every request: no static rendering, no data cache.
 export const dynamic = "force-dynamic";
@@ -51,7 +52,10 @@ export default async function DashboardPage({
 
   return (
     <div className="grid gap-6">
-      <p className="text-sm text-muted-foreground">Factory status for {formatBusinessDate(today)}</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-muted-foreground">Factory status for {formatBusinessDate(today)}</p>
+        <LiveRefresh />
+      </div>
 
       {denied === "1" && (
         <div

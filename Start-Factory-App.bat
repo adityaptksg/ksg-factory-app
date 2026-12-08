@@ -40,7 +40,7 @@ IF NOT EXIST "node_modules\" (
 rem --- Database must exist: create it once with npm run db:reset-prod ---
 IF NOT EXIST "data\cmt.db" (
     echo No database found at cmt-factory\data\cmt.db.
-    echo Create it first: open a terminal in the cmt-factory folder and run:  npm run db:reset-prod
+    echo Create it first: open a terminal in the cmt-factory folder and run:  npm run db:reset-prod -- --confirm
     pause
     exit /b 1
 )
@@ -48,12 +48,7 @@ IF NOT EXIST "data\cmt.db" (
 rem --- 2. Environment ---
 SET "NODE_ENV=production"
 
-rem --- 3. Daily backup before the server starts ---
-echo Backing up the database...
-call npm run --silent db:backup
-IF ERRORLEVEL 1 echo WARNING: Backup failed. The app will still start - please tell the administrator.
-
-rem --- 4. Build once (delete the .next folder to force a rebuild after an update) ---
+rem --- 3. Build once (delete the .next folder to force a rebuild after an update) ---
 IF NOT EXIST ".next\BUILD_ID" (
     echo Building the app - first run only, this takes a few minutes...
     call npm run build
@@ -64,7 +59,7 @@ IF NOT EXIST ".next\BUILD_ID" (
     )
 )
 
-rem --- 6. LAN URLs for tablets and phones ---
+rem --- 4. LAN URLs for tablets and phones ---
 SET "SCHEME=http"
 IF EXIST "certs\key.pem" IF EXIST "certs\cert.pem" SET "SCHEME=https"
 echo.
@@ -81,7 +76,8 @@ echo Keep this window open. Closing it stops the app.
 echo ========================================================
 echo.
 
-rem --- 5. Start the server (server.js: HTTPS when certs\ exists, otherwise HTTP; 0.0.0.0:3000) ---
+rem --- 5. Start the server (server.js: HTTPS when certs\ exists, otherwise HTTP; 0.0.0.0:3000).
+rem        Today's database backup is made as the server starts (instrumentation.ts). ---
 node server.js
 echo.
 echo The factory app has stopped.

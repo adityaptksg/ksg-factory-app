@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/table";
 import { AddOrderButton, EditOrderButton } from "@/components/orders/order-form-dialog";
 import { OrderStatusSelect } from "@/components/orders/order-status-select";
+import { LiveRefresh } from "@/components/live-refresh";
 
 export default async function OrdersPage() {
   const session = await requireUser();
@@ -38,7 +39,10 @@ export default async function OrdersPage() {
         <p className="text-sm text-muted-foreground">
           {rows.length} {rows.length === 1 ? "order" : "orders"}, newest first. Print any order as a work order for the floor.
         </p>
-        {canWrite && <AddOrderButton buyerOptions={buyerOptions} canSeePrices={canSeePrices} />}
+        <div className="flex flex-wrap items-center gap-4">
+          <LiveRefresh />
+          {canWrite && <AddOrderButton buyerOptions={buyerOptions} canSeePrices={canSeePrices} />}
+        </div>
       </div>
       <Table className="mt-4">
         <TableHeader>

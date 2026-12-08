@@ -24,33 +24,53 @@ DATABASE_URL="./data/cmt.db"
 BETTER_AUTH_SECRET="<paste a long random value here>"
 # The address people type on the tablets (see section 3 for HTTPS)
 BETTER_AUTH_URL="http://192.168.1.100:3000"
+# The server PC's fixed LAN IP (the address tablets use)
+LAN_IP="192.168.1.100"
+USE_HTTPS="true"
 NEXT_TELEMETRY_DISABLED=1
 
-# Owner account for the production reset (section 1.3)
-PROD_OWNER_NAME="Factory Owner"
-PROD_OWNER_EMAIL="owner@yourfactory.com"
-PROD_OWNER_PASSWORD="<a strong password>"
+# Owner account for the production reset (section 1.3). All three are required.
+OWNER_NAME="Factory Owner"
+OWNER_EMAIL="owner@yourfactory.com"
+OWNER_PASSWORD="<a strong password>"
 ```
 
 Replace `192.168.1.100` with the server PC's LAN IP (the launcher prints it; see section 2).
 
 Notes:
-- The server PC's own LAN IPs are trusted for sign-in automatically. Add other addresses
-  (for example a hostname) to `TRUSTED_LAN_IPS`, comma-separated.
-- `USE_HTTPS` is set automatically by `server.js`. Do not set it yourself.
-- After the first reset you may delete `PROD_OWNER_PASSWORD` from `.env.local`.
+- `LAN_IP` and the server PC's own LAN IPs are trusted for sign-in automatically. Add other
+  addresses (for example a hostname) to `TRUSTED_LAN_IPS`, comma-separated.
+- `USE_HTTPS` is decided by `server.js` when the app starts: HTTPS when
+  `certs\key.pem` and `certs\cert.pem` exist, HTTP otherwise. This way Secure cookies are
+  never used over plain HTTP, which would make sign-in impossible.
+- After HTTPS is set up (section 3), change `BETTER_AUTH_URL` to `https://...`.
+- After the first reset you may delete `OWNER_PASSWORD` from `.env.local`.
 
-### 1.3 Clean production database
-**This deletes all data.** Stop the app first (close the launcher window).
+Then install the dependencies once:
 
 ```powershell
-npm run db:reset-prod
+npm install
 ```
 
-Type `RESET` when asked. The script deletes `data\cmt.db`, re-creates every table,
-loads the permission list and creates **only** the Owner account from `.env.local`
-(any missing value is asked for on screen). Sign in with that account and add
-supervisors from **Settings**.
+### 1.3 Clean production database
+**This deletes all data.** Close the launcher window first.
+
+```powershell
+npm run db:reset-prod -- --confirm
+```
+
+Without `--confirm`, the script asks you to type `RESET PRODUCTION DATA`; anything else
+stops it without changing anything. It then:
+
+1. Stops with an error if `OWNER_NAME`, `OWNER_EMAIL` or `OWNER_PASSWORD` is missing
+   (checked before anything is deleted).
+2. Creates any missing tables (a brand-new PC has no database yet).
+3. Saves a copy of the old data to `backups\pre-reset-<time>.db`.
+4. Deletes every row from every table. The tables themselves are kept.
+5. Loads the permission list and the default Supervisor permissions.
+6. Creates **only** the Owner account from `.env.local` and prints its email.
+
+Sign in with that account and add supervisors from **Settings**.
 
 ### 1.4 Allow tablets through Windows Firewall
 Run **once**, in a PowerShell window opened with **Run as administrator**:
@@ -70,14 +90,13 @@ Double-click **`Start-Factory-App.bat`** (in the main folder). It:
 
 1. Finds Node.js (`NodeJs\` folder or installed).
 2. Sets production mode.
-3. Makes today's database backup (`cmt-factory\backups\cmt-backup-YYYY-MM-DD.db`,
-   backups older than 30 days are deleted).
-4. Builds the app the first time (or after you delete the `.next` folder).
-5. Prints the address for tablets, for example:
+3. Builds the app the first time (or after you delete the `.next` folder).
+4. Prints the address for tablets, for example:
    ```
-   ACCESS URL: http://192.168.1.100:3000    [Wi-Fi]
+   ACCESS URL: https://192.168.1.100:3000    [Wi-Fi]
    ```
-6. Starts the server on port 3000 for the whole network.
+5. Starts the server on port 3000 for the whole network. As it starts, it makes today's
+   database backup (`cmt-factory\backups\cmt-YYYY-MM-DD.db`; the 30 most recent are kept).
 
 Keep the window open. Closing it stops the app.
 
@@ -119,6 +138,16 @@ mkcert -cert-file certs/cert.pem -key-file certs/key.pem localhost 127.0.0.1 ::1
 ```
 To use a specific IP instead: `scripts\setup-https.bat 192.168.1.100`.
 
+Or run mkcert yourself from the `cmt-factory` folder (replace `192.168.1.100` with your
+`LAN_IP`):
+```powershell
+mkcert -install
+mkdir certs
+mkcert -key-file certs/key.pem -cert-file certs/cert.pem localhost 127.0.0.1 192.168.1.100
+```
+In that case, the file to install on tablets (3.4) is `rootCA.pem` in the folder shown by
+`mkcert -CAROOT`.
+
 Result in `cmt-factory\certs\`:
 | File | Purpose |
 | --- | --- |
@@ -158,10 +187,11 @@ To go back to plain HTTP, delete the `certs` folder, set `BETTER_AUTH_URL` back 
 
 ## 4. Backups
 
-- Automatic: one backup per day, made each time the launcher starts.
+- Automatic: one backup per day (`backups\cmt-YYYY-MM-DD.db`), made when the app starts.
+  If today's backup already exists it is kept as it is. The 30 most recent are kept.
 - Manual: `npm run db:backup` (safe while the app is running).
 - Download: sign in as **Owner** > **Settings** > **Database Backup** >
-  **Download Latest DB Backup**. Only the Owner can download backups; everyone else gets
+  **Download Latest Backup**. Only the Owner can download backups; everyone else gets
   "403 Forbidden".
 - Keep a copy of a recent backup off the PC (USB drive or cloud storage) every week.
 
@@ -169,7 +199,7 @@ To go back to plain HTTP, delete the `certs` folder, set `BETTER_AUTH_URL` back 
 1. Close the launcher window (stops the app).
 2. Rename `cmt-factory\data\cmt.db` to `cmt.db.old` and delete `cmt.db-wal` / `cmt.db-shm`
    if they exist.
-3. Copy the backup file (for example `backups\cmt-backup-2026-12-08.db`) to
+3. Copy the backup file (for example `backups\cmt-2026-12-08.db`) to
    `cmt-factory\data\cmt.db`.
 4. Start `Start-Factory-App.bat` again.
 
@@ -184,5 +214,5 @@ To go back to plain HTTP, delete the `certs` folder, set `BETTER_AUTH_URL` back 
 | Sign-in does nothing / "invalid origin" | The address used is not trusted. Add it to `TRUSTED_LAN_IPS` in `.env.local` and restart. |
 | Sign-in fails on `https://` | Make sure `BETTER_AUTH_URL` uses `https://` and the tablet uses the `https://` address. |
 | Browser security warning | Install `factory-rootCA.crt` on that device (3.4), or re-run `setup-https.bat` if the IP changed. |
-| "No database found" | Run `npm run db:reset-prod` once (1.3). |
-| `db:reset-prod` says the database is in use | Close the launcher window, then run it again. |
+| "No database found" | Run `npm run db:reset-prod -- --confirm` once (1.3). |
+| `db:reset-prod` says `OWNER_...` is missing | Add `OWNER_NAME`, `OWNER_EMAIL` and `OWNER_PASSWORD` to `.env.local` (1.2). |

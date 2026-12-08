@@ -35,12 +35,17 @@ export function BrandMark() {
   );
 }
 
-/** Navigation list, filtered by the caller's permissions. */
-export function SidebarNav({ allowed, onNavigate }: { allowed: PermissionKey[]; onNavigate?: () => void }) {
+/**
+ * Navigation list, filtered by the caller's permissions. Scrolls on its own when the screen
+ * is too short (phones in landscape). `touch` gives taller rows for fingers in the drawer.
+ */
+export function SidebarNav({
+  allowed, onNavigate, touch = false,
+}: { allowed: PermissionKey[]; onNavigate?: () => void; touch?: boolean }) {
   const pathname = usePathname();
   const items = NAV_ITEMS.filter((i) => allowed.includes(i.permission));
   return (
-    <nav className="grid gap-0.5 px-3" aria-label="Main navigation">
+    <nav className="grid min-h-0 content-start gap-0.5 overflow-y-auto px-3" aria-label="Main navigation">
       {items.map((item) => {
         const Icon = ICONS[item.icon];
         const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -51,7 +56,8 @@ export function SidebarNav({ allowed, onNavigate }: { allowed: PermissionKey[]; 
             onClick={onNavigate}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "relative flex min-h-10 items-center gap-3 rounded-md px-3 text-sm font-medium outline-none transition-colors",
+              "relative flex items-center gap-3 rounded-md px-3 text-sm font-medium outline-none transition-colors",
+              touch ? "min-h-12 text-[0.95rem]" : "min-h-10",
               "focus-visible:ring-2 focus-visible:ring-sidebar-ring",
               active
                 ? "bg-sidebar-accent text-sidebar-accent-foreground before:absolute before:inset-y-2 before:-left-3 before:w-1 before:rounded-r before:bg-thread"

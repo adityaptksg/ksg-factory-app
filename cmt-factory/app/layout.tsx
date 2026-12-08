@@ -1,6 +1,7 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
+import { ServiceWorkerRegister } from "@/components/pwa/service-worker-register";
 import "./globals.css";
 
 // next/font downloads these at BUILD time and self-hosts them — no runtime CDN calls.
@@ -20,6 +21,18 @@ const plexMono = IBM_Plex_Mono({
 export const metadata: Metadata = {
   title: "CMT Factory",
   description: "CMT factory management",
+  applicationName: "KSG Factory",
+  // The manifest link is added automatically from app/manifest.ts, the icons from
+  // app/favicon.ico and app/apple-icon.png.
+  appleWebApp: { capable: true, title: "KSG Factory", statusBarStyle: "default" },
+  formatDetection: { telephone: false },
+};
+
+// Phones render at device width; pinch-zoom stays enabled for accessibility.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#172f58",
 };
 
 export default function RootLayout({
@@ -33,6 +46,7 @@ export default function RootLayout({
       <body className="antialiased">
         {children}
         <Toaster />
+        <ServiceWorkerRegister />
       </body>
     </html>
   );

@@ -51,7 +51,8 @@ export default async function ProductionOutputPage({
   const colCount = canWrite ? 9 : 8;
 
   return (
-    <section aria-labelledby="output-heading" className="grid gap-6">
+    // grid-cols-1 (minmax(0,1fr)): the wide table scrolls inside its box on phones instead of widening the page.
+    <section aria-labelledby="output-heading" className="grid grid-cols-1 gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-wrap items-end gap-4">
           <DateFilter date={date} />

@@ -1,9 +1,13 @@
 import "server-only";
+import fs from "node:fs";
+import path from "node:path";
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import * as schema from "./schema";
+import { dbPath } from "../paths";
 
-const url = process.env.DATABASE_URL ?? "./data/cmt.db";
+// DATABASE_PATH (e.g. /data/factory.db on Railway), else ./data/cmt.db. See lib/paths.ts.
+const url = dbPath();
 
 const globalForDb = globalThis as unknown as {
   __sqlite?: Database.Database;
@@ -12,6 +16,7 @@ const globalForDb = globalThis as unknown as {
 const sqlite =
   globalForDb.__sqlite ??
   (() => {
+    fs.mkdirSync(path.dirname(url), { recursive: true });
     const conn = new Database(url);
     conn.pragma("journal_mode = WAL");
     conn.pragma("foreign_keys = ON");

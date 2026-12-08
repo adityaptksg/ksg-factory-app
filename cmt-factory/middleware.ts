@@ -18,6 +18,10 @@ export function middleware(req: NextRequest) {
   return NextResponse.next();
 }
 
+// Public files the browser fetches without a session: the install manifest, service worker,
+// offline page and app icons. They hold no data, and the browser must reach them before sign-in.
 export const config = {
-  matcher: ["/((?!api/auth|_next/static|_next/image|favicon.ico).*)"],
+  matcher: [
+    "/((?!api/auth|api/health|_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|offline.html|icons/|apple-icon).*)",
+  ],
 };

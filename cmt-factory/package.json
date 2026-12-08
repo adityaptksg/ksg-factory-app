@@ -13,8 +13,8 @@
     "db:seed": "dotenv -e .env -- tsx --conditions=react-server lib/db/seed.ts",
     "db:studio": "drizzle-kit studio",
     "start:next": "next start -H 0.0.0.0 -p 3000",
-    "db:reset-prod": "tsx --conditions=react-server scripts/reset-prod.ts",
-    "db:backup": "tsx scripts/backup.ts"
+    "db:reset-prod": "dotenv -e .env.local -e .env -- tsx --conditions=react-server scripts/reset-prod.ts",
+    "db:backup": "tsx scripts/backup-db.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

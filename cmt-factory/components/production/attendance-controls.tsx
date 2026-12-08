@@ -33,6 +33,13 @@ export function AttendanceControls({
   const router = useRouter();
   const [pending, start] = useTransition();
   const [current, setCurrent] = useState<AttendanceStatus | null>(status);
+  // A background refresh (LiveRefresh) or another device may change the saved status:
+  // follow the server value whenever it changes.
+  const [serverStatus, setServerStatus] = useState(status);
+  if (status !== serverStatus) {
+    setServerStatus(status);
+    setCurrent(status);
+  }
 
   function save(next: AttendanceToggle, hours?: number) {
     const previous = current;

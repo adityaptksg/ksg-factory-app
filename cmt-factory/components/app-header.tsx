@@ -3,12 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ClipboardCheck, HandCoins, Menu, PenLine, type LucideIcon } from "lucide-react";
+import { ClipboardCheck, HandCoins, Menu, PenLine, X, type LucideIcon } from "lucide-react";
 import type { PermissionKey } from "@/lib/permissions";
 import { NAV_ITEMS } from "@/components/nav-items";
 import { BrandMark, SidebarFooter, SidebarNav, type SidebarUser } from "@/components/app-sidebar";
 import { buttonVariants } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
 /** Pages below a section get their own title and a link back to the section. */
@@ -116,8 +116,16 @@ export function AppHeader({ allowed, user }: { allowed: PermissionKey[]; user: S
           showCloseButton={false}
         >
           <SheetTitle className="sr-only">Navigation</SheetTitle>
-          <BrandMark />
-          <SidebarNav allowed={allowed} onNavigate={() => setMenuOpen(false)} />
+          <div className="flex items-center justify-between pr-3">
+            <BrandMark />
+            <SheetClose
+              aria-label="Close navigation"
+              className="grid size-10 place-items-center rounded-md text-sidebar-foreground/80 outline-none transition-colors hover:bg-white/8 hover:text-white focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+            >
+              <X className="size-5" aria-hidden />
+            </SheetClose>
+          </div>
+          <SidebarNav allowed={allowed} onNavigate={() => setMenuOpen(false)} touch />
           <SidebarFooter user={user} />
         </SheetContent>
       </Sheet>
