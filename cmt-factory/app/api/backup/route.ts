@@ -7,12 +7,13 @@ import { latestBackup } from "@/lib/backups";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** OWNER only. Everyone else — signed out, SUPERVISOR, ADMIN — gets 403 Forbidden. */
+const NO_STORE = { "Cache-Control": "no-store" };
+
+/** OWNER only. Signed out: 401 Unauthorized. SUPERVISOR or ADMIN: 403 Forbidden. */
 export async function GET() {
   const session = await getSession();
-  if (!session || session.user.role !== "OWNER") {
-    return new NextResponse("Forbidden", { status: 403 });
-  }
+  if (!session) return new NextResponse("Unauthorized", { status: 401, headers: NO_STORE });
+  if (session.user.role !== "OWNER") return new NextResponse("Forbidden", { status: 403, headers: NO_STORE });
 
   // Today's backup (made at server start); if today's failed, the most recent one before it.
   const backup = latestBackup();

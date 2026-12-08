@@ -58,7 +58,7 @@ APP_URL=https://<your-address-from-step-3>
 BETTER_AUTH_SECRET=<the secret key from "Before you start">
 OWNER_NAME=<Your Name>
 OWNER_EMAIL=<you@example.com>
-OWNER_PASSWORD=<a strong password, at least 8 characters>
+OWNER_PASSWORD=<a strong password, at least 10 characters>
 TZ=Asia/Jakarta
 NEXT_TELEMETRY_DISABLED=1
 ```

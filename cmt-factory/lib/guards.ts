@@ -1,6 +1,6 @@
 import "server-only";
 import { headers } from "next/headers";
-import { forbidden, redirect } from "next/navigation";
+import { forbidden, redirect, unauthorized } from "next/navigation";
 import { cache } from "react";
 import { auth } from "./auth";
 import { hasPermission, type PermissionKey, type Role } from "./permissions";
@@ -35,6 +35,8 @@ export async function assertPermission(key: PermissionKey) {
 /**
  * Pages and layouts under /finance and /settings. OWNER only — ADMIN and SUPERVISOR
  * get a real HTTP 403 (forbidden() renders app/forbidden.tsx), not a redirect.
+ * Signed-out browsers are sent to /login: a page navigation needs the sign-in form,
+ * and the redirect carries no page content.
  */
 export async function requireOwner() {
   const s = await getSession();
@@ -45,11 +47,12 @@ export async function requireOwner() {
 
 /**
  * First line of every Server Action in actions/finance.ts and actions/settings.ts.
- * Call it OUTSIDE any try/catch: forbidden() throws a framework error that Next turns
- * into an HTTP 403 response for the action request. Never redirects.
+ * Call it OUTSIDE any try/catch: unauthorized() / forbidden() throw framework errors that
+ * Next turns into HTTP 401 (signed out) or 403 (signed in, not OWNER). Never redirects.
  */
 export async function assertOwner() {
   const s = await getSession();
-  if (!s || s.user.role !== "OWNER") forbidden();
+  if (!s) unauthorized();
+  if (s.user.role !== "OWNER") forbidden();
   return s;
 }

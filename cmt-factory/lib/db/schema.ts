@@ -84,6 +84,17 @@ export const auditLogs = sqliteTable(
   (t) => [index("audit_entity_idx").on(t.entity, t.entityId)],
 );
 
+/**
+ * Failed sign-in counters (lib/login-throttle.ts). key = "email:<address>" or "ip:<address>".
+ * Times are epoch milliseconds. Rows are pruned once their window and lock have both passed.
+ */
+export const loginThrottle = sqliteTable("login_throttle", {
+  key: text("key").primaryKey(),
+  failures: integer("failures").notNull().default(0),
+  windowStart: integer("window_start").notNull(),
+  lockedUntil: integer("locked_until"),
+});
+
 /* ------------------------------------------------------------------ */
 /* 2. ORDERS                                                           */
 /* ------------------------------------------------------------------ */

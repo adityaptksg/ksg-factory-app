@@ -8,6 +8,13 @@ export type Role = "OWNER" | "ADMIN" | "SUPERVISOR";
 
 const OWNER_ONLY_PREFIXES = ["finance.", "settings."];
 
+/**
+ * Permissions that reveal money: CMT rates and order values (orders.pricing), wages and
+ * buyer default rates (resources.write gates both), the dashboard finance card.
+ * A SUPERVISOR never holds them, whatever role_permissions says.
+ */
+const NEVER_FOR_SUPERVISOR = new Set<PermissionKey>(["orders.pricing", "resources.write", "dashboard.financials"]);
+
 const cache = new Map<Role, Set<string>>();
 export function invalidatePermissionCache() { cache.clear(); }
 
@@ -17,6 +24,7 @@ export async function hasPermission(role: Role, key: PermissionKey): Promise<boo
   // OWNER and ADMIN hold every other permission, unconditionally.
   // Hard-coded on purpose: the owner can never lock themselves out.
   if (role === "OWNER" || role === "ADMIN") return true;
+  if (NEVER_FOR_SUPERVISOR.has(key)) return false;
 
   let set = cache.get(role);
   if (!set) {

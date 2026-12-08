@@ -1,11 +1,16 @@
 import os from "node:os";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { APIError, createAuthMiddleware, getIP, isAPIError } from "better-auth/api";
 import { admin } from "better-auth/plugins";
 import { nextCookies } from "better-auth/next-js";
 import { db } from "./db";
 import * as schema from "./db/schema";
 import { ac, roles } from "./auth-roles";
+import { MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from "./password-policy";
+import {
+  LOGIN_LIMITS, clearFailures, emailKey, ipKey, lockRemainingMs, recordFailure, retryMessage,
+} from "./login-throttle";
 
 const PORT = process.env.PORT || "3000";
 
@@ -66,8 +71,59 @@ export const auth = betterAuth({
   baseURL,
   trustedOrigins,
   database: drizzleAdapter(db, { provider: "sqlite", schema }),
-  emailAndPassword: { enabled: true, minPasswordLength: 8, requireEmailVerification: false },
+  emailAndPassword: {
+    enabled: true,
+    // No public sign-up: staff accounts are created only by the Owner (Settings -> Users,
+    // which calls the admin API). POST /api/auth/sign-up/email answers 400.
+    disableSignUp: true,
+    minPasswordLength: MIN_PASSWORD_LENGTH,
+    maxPasswordLength: MAX_PASSWORD_LENGTH,
+    requireEmailVerification: false,
+  },
   session: { expiresIn: 60 * 60 * 24 * 7, updateAge: 60 * 60 * 24 },
+  // Per-address flood guard on every auth endpoint, on in every environment. Better Auth's
+  // counter resets only after `window` quiet seconds, so its sign-in default (3) would block
+  // a factory whose tablets share one public address at shift change. Password guessing is
+  // capped by the failed-attempt lockout in the hooks below, not by this limit.
+  rateLimit: {
+    enabled: true,
+    customRules: { "/sign-in/email": { window: 10, max: 10 } },
+  },
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/sign-in/email") {
+        const wait = await lockRemainingMs(throttleKeys(ctx));
+        if (wait > 0) {
+          throw new APIError("TOO_MANY_REQUESTS", { message: retryMessage(wait), code: "TOO_MANY_FAILED_ATTEMPTS" });
+        }
+      }
+      // The admin create-user endpoint checks only the maximum length; apply the minimum too.
+      if (ctx.path === "/admin/create-user") {
+        const password = (ctx.body as { password?: unknown } | undefined)?.password;
+        if (typeof password === "string" && password.length < MIN_PASSWORD_LENGTH) {
+          throw new APIError("BAD_REQUEST", {
+            message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`,
+            code: "PASSWORD_TOO_SHORT",
+          });
+        }
+      }
+    }),
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/sign-in/email") return;
+      const email = (ctx.body as { email?: unknown } | undefined)?.email;
+      if (typeof email !== "string") return;
+      const returned = ctx.context.returned;
+      if (isAPIError(returned)) {
+        // 401 = wrong email or password. Other errors (banned account, bad input) are not guesses.
+        if (returned.statusCode !== 401) return;
+        await recordFailure(emailKey(email), LOGIN_LIMITS.account.maxFailures);
+        const ip = clientIp(ctx);
+        if (ip) await recordFailure(ipKey(ip), LOGIN_LIMITS.address.maxFailures);
+      } else {
+        await clearFailures(emailKey(email));
+      }
+    }),
+  },
   advanced: {
     // Secure cookies are only sent over HTTPS. On the LAN, server.js sets USE_HTTPS from
     // whether it actually started an HTTPS listener, so plain-HTTP access keeps working.
@@ -76,9 +132,30 @@ export const auth = betterAuth({
     useSecureCookies:
       process.env.NODE_ENV === "production" &&
       (process.env.USE_HTTPS === "true" || publicUrl?.startsWith("https://") === true),
+    // Pinned rather than left to library defaults: scripts can never read the session
+    // cookie, and other sites cannot send it along with their own POSTs.
+    defaultCookieAttributes: { httpOnly: true, sameSite: "lax", path: "/" },
   },
   plugins: [
-    admin({ ac, roles, defaultRole: "SUPERVISOR", adminRoles: ["OWNER", "ADMIN"] }),
+    // Only the OWNER may use Better Auth's admin API (create users, set roles, reset passwords,
+    // ban, impersonate). ADMIN must not: it could otherwise promote itself to OWNER.
+    admin({ ac, roles, defaultRole: "SUPERVISOR", adminRoles: ["OWNER"] }),
     nextCookies(), // MUST be last
   ],
 });
+
+type HookCtx = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0];
+
+/** Client address as Better Auth resolves it (server.js puts a trusted value in X-Forwarded-For). */
+function clientIp(ctx: HookCtx): string | null {
+  const source = ctx.request ?? ctx.headers;
+  return source ? getIP(source, ctx.context.options) : null;
+}
+
+function throttleKeys(ctx: HookCtx): string[] {
+  const email = (ctx.body as { email?: unknown } | undefined)?.email;
+  const ip = clientIp(ctx);
+  return [typeof email === "string" ? emailKey(email) : null, ip ? ipKey(ip) : null].filter(
+    (k): k is string => k !== null,
+  );
+}

@@ -11,8 +11,11 @@ export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   if (PUBLIC.some((p) => pathname.startsWith(p))) return NextResponse.next();
   if (!getSessionCookie(req)) {
-    // API routes (e.g. /api/backup) answer 403 instead of redirecting to the login page.
-    if (pathname.startsWith("/api/")) return new NextResponse("Forbidden", { status: 403 });
+    // API routes (e.g. /api/backup) and Server Action calls (POST with a Next-Action header)
+    // answer 401 instead of redirecting: they are not page visits. Pages go to the login form.
+    if (pathname.startsWith("/api/") || req.headers.has("next-action")) {
+      return new NextResponse("Unauthorized", { status: 401, headers: { "Cache-Control": "no-store" } });
+    }
     return NextResponse.redirect(new URL("/login", req.url));
   }
   return NextResponse.next();
