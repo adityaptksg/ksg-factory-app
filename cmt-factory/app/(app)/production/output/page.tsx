@@ -4,8 +4,8 @@ import {
   getDailyProduction, listMachineOptions, listOperationOptions, listProductionOrderOptions, summarizeProduction,
 } from "@/lib/data/production";
 import { listWorkerOptions } from "@/lib/data/workers";
-import { formatNumber, toDateInput } from "@/lib/orders-labels";
-import { formatBusinessDate, parseDateParam } from "@/lib/production-labels";
+import { toDateInput } from "@/lib/orders-labels";
+import { parseDateParam } from "@/lib/production-labels";
 import { cn } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -14,6 +14,7 @@ import {
 import { TableEmpty } from "@/components/empty-state";
 import { DateFilter, OrderFilter } from "@/components/production/production-filters";
 import { AddEntryButton, EntryRowActions, type EntryFormOptions } from "@/components/production/entry-form-dialog";
+import { getI18n } from "@/lib/i18n/server";
 
 /*
  * ZERO FINANCIAL LEAK: every query on this page projects non-financial columns only
@@ -24,6 +25,7 @@ export default async function ProductionOutputPage({
 }: {
   searchParams: Promise<{ date?: string | string[]; orderId?: string | string[] }>;
 }) {
+  const { t, f } = await getI18n();
   const session = await requireUser();
   const canWrite = await hasPermission(session.user.role as Role, "production.write");
   const params = await searchParams;
@@ -61,64 +63,64 @@ export default async function ProductionOutputPage({
         {formOptions && <AddEntryButton date={date} options={formOptions} defaultOrderId={orderId} />}
       </div>
 
-      <h2 id="output-heading" className="sr-only">Daily output for {formatBusinessDate(date)}</h2>
+      <h2 id="output-heading" className="sr-only">{t.production.outputFor(f.businessDate(date))}</h2>
 
-      <dl className="grid gap-4 sm:grid-cols-3" aria-label="Summary">
-        <SummaryCard label="Total good pieces" value={formatNumber(summary.good, 0)} />
+      <dl className="grid gap-4 sm:grid-cols-3" aria-label={t.common.summary}>
+        <SummaryCard label={t.production.totalGood} value={f.number(summary.good, 0)} />
         <SummaryCard
-          label="Total rework / defects"
-          value={`${formatNumber(summary.rework, 0)} / ${formatNumber(summary.defect, 0)}`}
+          label={t.production.totalReworkDefect}
+          value={`${f.number(summary.rework, 0)} / ${f.number(summary.defect, 0)}`}
         />
         <SummaryCard
-          label="Overall % vs target"
-          value={summary.pctVsTarget == null ? "N/A" : `${formatNumber(summary.pctVsTarget, 1)}%`}
-          hint="Entries without an operation have no target and are left out."
+          label={t.production.overallPct}
+          value={summary.pctVsTarget == null ? t.common.notAvailable : `${f.number(summary.pctVsTarget, 1)}%`}
+          hint={t.production.overallHint}
           tone={pctTone(summary.pctVsTarget)}
         />
       </dl>
 
       <div>
-        <p className="mb-3 text-sm text-muted-foreground">{formatBusinessDate(date)}</p>
+        <p className="mb-3 text-sm text-muted-foreground">{f.businessDate(date)}</p>
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Worker</TableHead>
-              <TableHead>Order</TableHead>
-              <TableHead>Operation</TableHead>
-              <TableHead className="text-right">Good Qty</TableHead>
-              <TableHead className="text-right">Rework</TableHead>
-              <TableHead className="text-right">Defect</TableHead>
-              <TableHead className="text-right">Target</TableHead>
-              <TableHead className="text-right">% Achieved</TableHead>
-              {canWrite && <TableHead className="w-12"><span className="sr-only">Actions</span></TableHead>}
+              <TableHead>{t.common.worker}</TableHead>
+              <TableHead>{t.common.order}</TableHead>
+              <TableHead>{t.common.operation}</TableHead>
+              <TableHead className="text-right">{t.production.goodQty}</TableHead>
+              <TableHead className="text-right">{t.production.reworkCol}</TableHead>
+              <TableHead className="text-right">{t.common.defect}</TableHead>
+              <TableHead className="text-right">{t.common.target}</TableHead>
+              <TableHead className="text-right">{t.production.pctAchieved}</TableHead>
+              {canWrite && <TableHead className="w-12"><span className="sr-only">{t.common.actions}</span></TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.length === 0 && (
-              <TableEmpty colSpan={colCount} title={`No output recorded for this date${orderId ? " and order" : ""}`} hint="Select Add Entry to log what each line stitched." />
+              <TableEmpty colSpan={colCount} title={orderId ? t.production.noOutputOrder : t.production.noOutput} hint={t.production.noOutputHint} />
             )}
             {rows.map((r) => (
               <TableRow key={r.id}>
                 <TableCell className="font-medium">{r.workerName ?? "—"}</TableCell>
                 <TableCell className="font-mono text-xs">{r.orderPo ?? "—"}</TableCell>
                 <TableCell>
-                  {r.operationName ?? <span className="text-muted-foreground">General work</span>}
+                  {r.operationName ?? <span className="text-muted-foreground">{t.production.generalWork}</span>}
                 </TableCell>
-                <TableCell className="text-right tabular-nums">{formatNumber(r.qtyStitched, 0)}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatNumber(r.qtyRework, 0)}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatNumber(r.qtyDefect, 0)}</TableCell>
+                <TableCell className="text-right tabular-nums">{f.number(r.qtyStitched, 0)}</TableCell>
+                <TableCell className="text-right tabular-nums">{f.number(r.qtyRework, 0)}</TableCell>
+                <TableCell className="text-right tabular-nums">{f.number(r.qtyDefect, 0)}</TableCell>
                 <TableCell className="text-right tabular-nums">
-                  {r.target == null ? <span className="text-muted-foreground">—</span> : formatNumber(r.target)}
+                  {r.target == null ? <span className="text-muted-foreground">—</span> : f.number(r.target)}
                 </TableCell>
                 <TableCell className={cn("text-right font-medium tabular-nums", pctTone(r.pctAchieved))}>
-                  {r.pctAchieved == null ? <span className="font-normal text-muted-foreground">N/A</span> : `${formatNumber(r.pctAchieved, 1)}%`}
+                  {r.pctAchieved == null ? <span className="font-normal text-muted-foreground">{t.common.notAvailable}</span> : `${f.number(r.pctAchieved, 1)}%`}
                 </TableCell>
                 {formOptions && (
                   <TableCell>
                     <EntryRowActions
                       date={date}
                       options={formOptions}
-                      label={r.workerName ?? "this worker"}
+                      label={r.workerName ?? t.production.thisWorker}
                       entry={{
                         id: r.id,
                         orderId: r.orderId,
@@ -139,7 +141,7 @@ export default async function ProductionOutputPage({
           </TableBody>
         </Table>
         <p className="mt-3 text-xs text-muted-foreground">
-          Target = the operation&apos;s TARGET O/P on its line balance sheet · % Achieved = Good Qty ÷ Target × 100.
+          {t.production.targetNote}
         </p>
       </div>
     </section>

@@ -11,22 +11,45 @@ export const getSession = cache(async () =>
   auth.api.getSession({ headers: await headers() }),
 );
 
+/** Where each role starts, and where it is sent back to from a page it may not open. */
+export const homePath = (role: string | null | undefined) => (role === "EMPLOYEE" ? "/my-portal" : "/dashboard");
+
+/**
+ * First line of every management page and layout. EMPLOYEE accounts get HTTP 403, and
+ * app/forbidden.tsx then sends the browser to /my-portal. Pages must call this themselves,
+ * not rely on the layout: a crafted client-navigation request can skip layouts.
+ */
 export async function requireUser() {
   const s = await getSession();
   if (!s) redirect("/login");
+  if (s.user.role === "EMPLOYEE") forbidden();
   return s;
 }
 
-export async function requireRole(roles: Role[]) {
-  const s = await requireUser();
-  if (!roles.includes(s.user.role as Role)) redirect("/dashboard?denied=1");
+/** Pages under /my-portal: EMPLOYEE only. */
+export async function requireEmployee() {
+  const s = await getSession();
+  if (!s) redirect("/login");
+  if (s.user.role !== "EMPLOYEE") forbidden();
   return s;
 }
 
-/** Throws instead of redirecting — use in Server Actions and Route Handlers. */
+/** Pages under /timesheet: OWNER and ADMIN only; everyone else gets HTTP 403. */
+export async function requireTimesheet() {
+  const s = await getSession();
+  if (!s) redirect("/login");
+  if (!(await hasPermission(s.user.role as Role, "timesheet.view"))) forbidden();
+  return s;
+}
+
+/**
+ * For Server Actions. Throws ForbiddenError, which toActionError() reports as "Forbidden".
+ * An EMPLOYEE gets a real HTTP 403 instead: no management action is ever theirs to call.
+ */
 export async function assertPermission(key: PermissionKey) {
   const s = await getSession();
   if (!s) throw new ForbiddenError("UNAUTHENTICATED");
+  if (s.user.role === "EMPLOYEE") forbidden();
   if (!(await hasPermission(s.user.role as Role, key)))
     throw new ForbiddenError(`MISSING_PERMISSION:${key}`);
   return s;

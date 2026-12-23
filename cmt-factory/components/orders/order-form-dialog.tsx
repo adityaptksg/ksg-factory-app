@@ -12,6 +12,7 @@ import {
   Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { Field, FormLevelError, FormSelect, SubmitButton, type FormError } from "@/components/resources/form-bits";
+import { useI18n } from "@/components/i18n-provider";
 
 export type BuyerOption = { id: string; name: string };
 
@@ -38,6 +39,7 @@ export function OrderFormDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<FormError>(null);
@@ -53,7 +55,7 @@ export function OrderFormDialog({
         setError({ message: res.error, field: res.field });
         return;
       }
-      toast.success(order ? "Order updated" : "Order added");
+      toast.success(order ? t.orders.updated : t.orders.added);
       onOpenChange(false);
       router.refresh();
     });
@@ -69,28 +71,28 @@ export function OrderFormDialog({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{order ? `Edit ${order.poNumber}` : "Add PO"}</DialogTitle>
+          <DialogTitle>{order ? t.orders.editOne(order.poNumber) : t.orders.addPo}</DialogTitle>
         </DialogHeader>
         <form onSubmit={onSubmit} className="grid gap-4" noValidate>
           <div className="grid grid-cols-2 gap-4">
-            <Field id="poNumber" label="PO number" error={error}>
+            <Field id="poNumber" label={t.common.poNumberField} error={error}>
               <Input id="poNumber" name="poNumber" defaultValue={order?.poNumber} placeholder="PO-2024-002" />
             </Field>
-            <Field id="buyerId" label="Buyer" error={error}>
+            <Field id="buyerId" label={t.common.buyer} error={error}>
               <FormSelect
                 id="buyerId"
                 name="buyerId"
                 defaultValue={order?.buyerId}
                 items={buyerItems}
-                placeholder="Select a buyer"
+                placeholder={t.orders.selectBuyer}
               />
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-4">
-            <Field id="styleCode" label="Style" error={error}>
-              <Input id="styleCode" name="styleCode" defaultValue={order?.styleCode ?? ""} placeholder="e.g. Basic Tee" />
+            <Field id="styleCode" label={t.common.style} error={error}>
+              <Input id="styleCode" name="styleCode" defaultValue={order?.styleCode ?? ""} placeholder={t.orders.stylePlaceholder} />
             </Field>
-            <Field id="quantity" label="Quantity (pcs)" error={error}>
+            <Field id="quantity" label={t.orders.quantityPcs} error={error}>
               <Input
                 id="quantity"
                 name="quantity"
@@ -104,11 +106,11 @@ export function OrderFormDialog({
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-4">
-            <Field id="deadline" label="Deadline" error={error}>
+            <Field id="deadline" label={t.common.deadline} error={error}>
               <Input id="deadline" name="deadline" type="date" defaultValue={toDateInput(order?.deadline)} />
             </Field>
             {canSeePrices && (
-              <Field id="cmtRate" label="CMT rate (IDR / pc)" error={error}>
+              <Field id="cmtRate" label={t.orders.rateField} error={error}>
                 <Input
                   id="cmtRate"
                   name="cmtRate"
@@ -130,11 +132,11 @@ export function OrderFormDialog({
               defaultChecked={order?.isFabricReceived ?? false}
               className="size-4 accent-primary"
             />
-            Fabric received
+            {t.orders.fabricReceived}
           </label>
           <FormLevelError error={error} fields={FIELDS} />
           <DialogFooter>
-            <SubmitButton pending={pending}>{order ? "Save changes" : "Add PO"}</SubmitButton>
+            <SubmitButton pending={pending}>{order ? t.common.saveChanges : t.orders.addPo}</SubmitButton>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -143,12 +145,13 @@ export function OrderFormDialog({
 }
 
 export function AddOrderButton({ buyerOptions, canSeePrices }: { buyerOptions: BuyerOption[]; canSeePrices: boolean }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button onClick={() => setOpen(true)}>
         <Plus />
-        Add PO
+        {t.orders.addPo}
       </Button>
       <OrderFormDialog open={open} onOpenChange={setOpen} buyerOptions={buyerOptions} canSeePrices={canSeePrices} />
     </>
@@ -162,11 +165,12 @@ export function EditOrderButton({
   buyerOptions: BuyerOption[];
   canSeePrices: boolean;
 }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="ghost" size="sm" onClick={() => setOpen(true)} aria-label={`Edit ${order.poNumber}`}>
-        Edit
+      <Button variant="ghost" size="sm" onClick={() => setOpen(true)} aria-label={t.orders.editOne(order.poNumber)}>
+        {t.common.edit}
       </Button>
       <OrderFormDialog
         order={order}

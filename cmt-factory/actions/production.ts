@@ -6,15 +6,14 @@ import { db } from "@/lib/db";
 import { productionEntries } from "@/lib/db/schema";
 import { assertPermission } from "@/lib/guards";
 import { logAudit } from "@/lib/audit";
+import type { Messages } from "@/lib/i18n";
+import { getI18n } from "@/lib/i18n/server";
 import { notFound, toActionError, type ActionResult } from "@/lib/action-result";
 import { idSchema } from "@/lib/validation/resources";
 import { productionEntrySchema } from "@/lib/validation/production";
 import { operationBelongsToOrder } from "@/lib/data/production";
 
-const DUPLICATE = {
-  message: "This worker already has an entry for this order and operation on this date.",
-  field: "workerId",
-};
+const DUPLICATE = (t: Messages) => ({ message: t.production.duplicate, field: "workerId" });
 
 /**
  * Create or update a day's output for (date, worker, order, operation).
@@ -26,9 +25,10 @@ const DUPLICATE = {
 export async function upsertProductionEntry(raw: unknown, entryId?: unknown): Promise<ActionResult> {
   try {
     const session = await assertPermission("production.write");
-    const data = productionEntrySchema.parse(raw);
+    const { t } = await getI18n();
+    const data = productionEntrySchema(t).parse(raw);
     if (data.operationId && !(await operationBelongsToOrder(data.operationId, data.orderId))) {
-      return { ok: false, error: "This operation does not belong to the selected order.", field: "operationId" };
+      return { ok: false, error: t.production.wrongOperation, field: "operationId" };
     }
 
     const values = {
@@ -57,7 +57,7 @@ export async function upsertProductionEntry(raw: unknown, entryId?: unknown): Pr
 
     let id: string;
     if (entryId !== undefined) {
-      const rowId = idSchema.parse(entryId);
+      const rowId = idSchema(t).parse(entryId);
       const rows = await db
         .update(productionEntries)
         .set({ ...values, updatedAt: new Date() })
@@ -100,7 +100,8 @@ export async function upsertProductionEntry(raw: unknown, entryId?: unknown): Pr
 export async function deleteProductionEntry(entryId: unknown): Promise<ActionResult> {
   try {
     const session = await assertPermission("production.write");
-    const id = idSchema.parse(entryId);
+    const { t } = await getI18n();
+    const id = idSchema(t).parse(entryId);
     const rows = await db
       .delete(productionEntries)
       .where(eq(productionEntries.id, id))

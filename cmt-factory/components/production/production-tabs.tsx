@@ -3,19 +3,21 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/components/i18n-provider";
 
 const TABS = [
-  { href: "/production/output", label: "Daily Output" },
-  { href: "/production/attendance", label: "Attendance" },
-];
+  { href: "/production/output", label: "tabOutput" },
+  { href: "/production/attendance", label: "tabAttendance" },
+] as const;
 
 /** Same look as the Resources tabs; carries the selected date across tabs. */
 export function ProductionTabs() {
+  const { t } = useI18n();
   const pathname = usePathname();
   const date = useSearchParams().get("date");
   const query = date ? `?date=${encodeURIComponent(date)}` : "";
   return (
-    <nav aria-label="Production sections" className="flex gap-1 border-b print:hidden">
+    <nav aria-label={t.production.sections} className="flex gap-1 border-b print:hidden">
       {TABS.map((tab) => {
         const active = pathname === tab.href || pathname.startsWith(`${tab.href}/`);
         return (
@@ -30,7 +32,7 @@ export function ProductionTabs() {
                 : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >
-            {tab.label}
+            {t.production[tab.label]}
           </Link>
         );
       })}

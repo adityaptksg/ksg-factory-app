@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/components/i18n-provider";
 
 const DEFAULT_INTERVAL_MS = 10_000;
 /** Ignore a second trigger this soon after the last refresh (focus + visibility fire together). */
@@ -18,6 +19,7 @@ const MIN_GAP_MS = 2_000;
  * Renders a small "Live" indicator, hidden when printing.
  */
 export function LiveRefresh({ intervalMs = DEFAULT_INTERVAL_MS, className }: { intervalMs?: number; className?: string }) {
+  const { t } = useI18n();
   const router = useRouter();
   const lastRefresh = useRef(0);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
@@ -60,16 +62,16 @@ export function LiveRefresh({ intervalMs = DEFAULT_INTERVAL_MS, className }: { i
   return (
     <span
       className={cn("inline-flex items-center gap-1.5 text-xs text-muted-foreground print:hidden", className)}
-      title={`Updates automatically every ${Math.round(intervalMs / 1000)} seconds`}
+      title={t.shell.updatesEvery(Math.round(intervalMs / 1000))}
     >
       <span className="relative flex size-2" aria-hidden>
         <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-60 motion-reduce:animate-none" />
         <span className="relative inline-flex size-2 rounded-full bg-emerald-600" />
       </span>
-      Live
+      {t.shell.live}
       {updatedAt && (
         <span className="tabular-nums">
-          · updated {updatedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+          {t.shell.updatedAt(updatedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" }))}
         </span>
       )}
     </span>

@@ -3,10 +3,11 @@
 import { Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/components/i18n-provider";
 
 /** Opens the browser print dialog; "Save as PDF" is a destination there. Never printed itself. */
 export function PrintButton({
-  label = "Print / PDF",
+  label,
   variant = "outline",
   className,
 }: {
@@ -14,6 +15,7 @@ export function PrintButton({
   variant?: "outline" | "default";
   className?: string;
 }) {
+  const { t } = useI18n();
   return (
     <Button
       type="button"
@@ -23,7 +25,7 @@ export function PrintButton({
       onClick={() => window.print()}
     >
       <Printer aria-hidden />
-      {label}
+      {label ?? t.print.printPdf}
     </Button>
   );
 }

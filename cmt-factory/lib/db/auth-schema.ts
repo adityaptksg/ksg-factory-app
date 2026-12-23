@@ -1,5 +1,7 @@
 import { relations, sql } from "drizzle-orm";
-import { sqliteTable, text, integer, index } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, index, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
+import { LOCALES } from "../i18n/config";
+import { workers } from "./schema";
 
 export const user = sqliteTable("user", {
   id: text("id").primaryKey(),
@@ -20,6 +22,17 @@ export const user = sqliteTable("user", {
   banned: integer("banned", { mode: "boolean" }).default(false),
   banReason: text("ban_reason"),
   banExpires: integer("ban_expires", { mode: "timestamp_ms" }),
+  /**
+   * EMPLOYEE accounts only: the worker this login belongs to (one login per worker).
+   * Deliberately not declared to Better Auth, so no auth endpoint can read or write it;
+   * only the Owner sets it, in actions/settings.ts.
+   */
+  workerId: text("worker_id").unique().references((): AnySQLiteColumn => workers.id, { onDelete: "set null" }),
+  /**
+   * Language this user picked with the EN | ID switch; null = never switched, so the role default
+   * applies (lib/i18n/config.ts). Like workerId, not declared to Better Auth.
+   */
+  preferredLocale: text("preferred_locale", { enum: LOCALES }),
 });
 
 export const session = sqliteTable(

@@ -76,8 +76,10 @@ export async function clearFailures(key: string): Promise<void> {
   await db.delete(loginThrottle).where(eq(loginThrottle.key, key));
 }
 
-/** "Try again in 12 minutes." */
+export const retryMinutes = (ms: number): number => Math.max(1, Math.ceil(ms / 60000));
+
+/** "Try again in 12 minutes." For API callers; the sign-in page builds its own text from the minutes. */
 export function retryMessage(ms: number): string {
-  const minutes = Math.max(1, Math.ceil(ms / 60000));
+  const minutes = retryMinutes(ms);
   return `Too many failed sign-in attempts. Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`;
 }

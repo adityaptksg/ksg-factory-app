@@ -1,5 +1,5 @@
 /**
- * Idempotent seed: permissions, SUPERVISOR defaults, two test accounts.
+ * Idempotent seed: permissions, SUPERVISOR defaults, three test accounts.
  * Run with `npm run db:seed`.
  */
 import { and, count, eq, inArray, sql } from "drizzle-orm";
@@ -9,19 +9,10 @@ import {
   rolePermissions, user, workers,
 } from "./schema";
 import { auth } from "../auth";
+import { seedTestEmployee } from "./seed-employee";
 import {
-  PERMISSIONS, SUPERVISOR_DEFAULTS, invalidatePermissionCache, type PermissionKey, type Role,
+  PERMISSION_GROUPS, PERMISSIONS, SUPERVISOR_DEFAULTS, invalidatePermissionCache, type PermissionKey, type Role,
 } from "../permissions";
-
-const GROUPS: Record<string, string> = {
-  dashboard: "Dashboard",
-  orders: "Orders",
-  line_balance: "Line Balance",
-  production: "Production",
-  resources: "Resources",
-  finance: "Finance",
-  settings: "Settings",
-};
 
 const ACCOUNTS: { email: string; password: string; name: string; role: Role }[] = [
   { email: "owner@cmt.local", password: "Owner12345!", name: "Factory Owner", role: "OWNER" },
@@ -33,7 +24,7 @@ async function main() {
   const permRows = (Object.keys(PERMISSIONS) as PermissionKey[]).map((key) => ({
     key,
     label: PERMISSIONS[key],
-    group: GROUPS[key.split(".")[0]],
+    group: PERMISSION_GROUPS[key.split(".")[0]],
   }));
   // Upsert so label/group edits (e.g. wording changes) reach existing databases.
   await db
@@ -81,6 +72,8 @@ async function main() {
       { employeeCode: "W-003", name: "Agus Wijaya", skill: "Cutting", isActive: true, wageType: "DAILY", wageRate: 90000 },
     ])
     .onConflictDoNothing({ target: workers.employeeCode });
+
+  console.log(`employee: ${await seedTestEmployee()}`);
 
   await db
     .insert(machines)

@@ -2,8 +2,6 @@ import Link from "next/link";
 import { FileText, ReceiptText } from "lucide-react";
 import { requireOwner } from "@/lib/guards";
 import { listBillingRows } from "@/lib/data/finance";
-import { formatNumber } from "@/lib/orders-labels";
-import { formatIDR } from "@/lib/resources-labels";
 import { Badge } from "@/components/ui/badge";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
@@ -12,30 +10,32 @@ import { RecordPaymentButton } from "@/components/finance/record-payment-dialog"
 import { buttonVariants } from "@/components/ui/button";
 import { TableEmpty } from "@/components/empty-state";
 import { paymentStatus } from "@/lib/status-tones";
+import { getI18n } from "@/lib/i18n/server";
 
 export default async function BillingPage() {
+  const { t, f } = await getI18n();
   await requireOwner();
   const rows = await listBillingRows();
 
   return (
-    <section aria-labelledby="billing-heading" className="grid gap-4">
+    <section aria-labelledby="billing-heading" className="grid grid-cols-1 gap-4">
       <h2 id="billing-heading" className="text-sm font-normal text-muted-foreground">
-        Order value is quantity × CMT rate. Payments are recorded against each order&apos;s invoice.
+        {t.finance.billingHint}
       </h2>
-      <Table>
+      <Table className="xl:[&_td]:px-2 xl:[&_th]:px-2">
         <TableHeader>
           <TableRow>
-            <TableHead>PO Number</TableHead>
-            <TableHead>Buyer</TableHead>
-            <TableHead className="text-right">Total Value</TableHead>
-            <TableHead className="w-64">Paid vs Total</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead className="text-right">Actions</TableHead>
+            <TableHead>{t.common.poNumber}</TableHead>
+            <TableHead>{t.common.buyer}</TableHead>
+            <TableHead className="text-right">{t.finance.totalValue}</TableHead>
+            <TableHead className="w-64">{t.finance.paidVsTotal}</TableHead>
+            <TableHead>{t.common.status}</TableHead>
+            <TableHead className="text-right">{t.common.actions}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {rows.length === 0 && (
-            <TableEmpty colSpan={6} icon={ReceiptText} title="Nothing to bill yet" hint="Orders appear here once they are added on the Orders page." />
+            <TableEmpty colSpan={6} icon={ReceiptText} title={t.finance.nothingToBill} hint={t.finance.nothingToBillHint} />
           )}
           {rows.map((r) => {
             const pct = r.totalValue > 0 ? Math.min(100, (r.paidAmount / r.totalValue) * 100) : 0;
@@ -49,15 +49,15 @@ export default async function BillingPage() {
                 </TableCell>
                 <TableCell>{r.buyerName ?? "—"}</TableCell>
                 <TableCell className="text-right tabular-nums">
-                  {formatIDR(r.totalValue)}
+                  {f.idr(r.totalValue)}
                   <div className="text-xs text-muted-foreground">
-                    {formatNumber(r.quantity, 0)} × {formatIDR(r.cmtRate ?? 0)}
+                    {f.number(r.quantity, 0)} × {f.idr(r.cmtRate ?? 0)}
                   </div>
                 </TableCell>
                 <TableCell>
                   <div
                     role="progressbar"
-                    aria-label={`Paid for ${r.poNumber}`}
+                    aria-label={t.finance.paidFor(r.poNumber)}
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={Math.round(pct)}
@@ -66,21 +66,21 @@ export default async function BillingPage() {
                     <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
                   </div>
                   <div className="mt-1 text-xs tabular-nums text-muted-foreground">
-                    {formatIDR(r.paidAmount)} of {formatIDR(r.totalValue)} ({Math.round(pct)}%)
+                    {t.finance.paidOf(f.idr(r.paidAmount), f.idr(r.totalValue), Math.round(pct))}
                   </div>
                 </TableCell>
                 <TableCell>
-                  <Badge variant={status.tone}>{status.label}</Badge>
+                  <Badge variant={status.tone}>{t.enums.paymentStatus[status.key]}</Badge>
                 </TableCell>
                 <TableCell className="text-right">
                   <div className="flex items-center justify-end gap-2">
                   <Link
                     href={`/finance/billing/${r.id}/invoice`}
                     className={buttonVariants({ variant: "outline", size: "sm" })}
-                    aria-label={`Print invoice for ${r.poNumber}`}
+                    aria-label={t.finance.printInvoiceFor(r.poNumber)}
                   >
                     <FileText aria-hidden />
-                    Invoice
+                    {t.finance.invoice}
                   </Link>
                   <RecordPaymentButton
                     orderId={r.id}
@@ -88,9 +88,9 @@ export default async function BillingPage() {
                     outstanding={outstanding}
                     disabledReason={
                       r.totalValue <= 0
-                        ? "Set a quantity and CMT rate on this order first"
+                        ? t.finance.needValue
                         : outstanding <= 0
-                          ? "This order is fully paid"
+                          ? t.finance.fullyPaid
                           : undefined
                     }
                   />

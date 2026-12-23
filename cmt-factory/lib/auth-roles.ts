@@ -20,4 +20,5 @@ export const roles = {
   OWNER: ac.newRole({ ...adminAc.statements }),
   ADMIN: ac.newRole({ ...userAc.statements }),
   SUPERVISOR: ac.newRole({ ...userAc.statements }),
+  EMPLOYEE: ac.newRole({ ...userAc.statements }),
 };

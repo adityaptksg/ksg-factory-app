@@ -6,10 +6,12 @@ import { db } from "@/lib/db";
 import { workers } from "@/lib/db/schema";
 import { assertPermission } from "@/lib/guards";
 import { logAudit } from "@/lib/audit";
+import type { Messages } from "@/lib/i18n";
+import { getI18n } from "@/lib/i18n/server";
 import { notFound, toActionError, type ActionResult } from "@/lib/action-result";
 import { idSchema, workerSchema } from "@/lib/validation/resources";
 
-const DUPLICATE = { message: "A worker with this employee code already exists.", field: "employeeCode" };
+const DUPLICATE = (t: Messages) => ({ message: t.resources.duplicateWorker, field: "employeeCode" });
 
 function revalidate() {
   revalidatePath("/resources/workers");
@@ -22,7 +24,8 @@ function revalidate() {
 export async function createWorker(input: unknown): Promise<ActionResult> {
   try {
     const session = await assertPermission("resources.write");
-    const data = workerSchema.parse(input);
+    const { t } = await getI18n();
+    const data = workerSchema(t).parse(input);
     const [row] = await db.insert(workers).values(data).returning({ id: workers.id });
     await logAudit(session, "worker.create", "workers", row.id, data);
     revalidate();
@@ -35,8 +38,9 @@ export async function createWorker(input: unknown): Promise<ActionResult> {
 export async function updateWorker(id: unknown, input: unknown): Promise<ActionResult> {
   try {
     const session = await assertPermission("resources.write");
-    const workerId = idSchema.parse(id);
-    const data = workerSchema.parse(input);
+    const { t } = await getI18n();
+    const workerId = idSchema(t).parse(id);
+    const data = workerSchema(t).parse(input);
     const rows = await db
       .update(workers)
       .set({ ...data, updatedAt: new Date() })
@@ -54,7 +58,8 @@ export async function updateWorker(id: unknown, input: unknown): Promise<ActionR
 export async function archiveWorker(id: unknown): Promise<ActionResult> {
   try {
     const session = await assertPermission("resources.write");
-    const workerId = idSchema.parse(id);
+    const { t } = await getI18n();
+    const workerId = idSchema(t).parse(id);
     const rows = await db
       .update(workers)
       .set({ isActive: false, updatedAt: new Date() })

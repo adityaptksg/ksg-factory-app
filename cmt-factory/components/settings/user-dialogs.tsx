@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { MoreHorizontal, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { createUser, resetUserPassword, toggleUserActive, updateUserRole } from "@/actions/settings";
-import { ROLE_LABELS, type UserRole } from "@/lib/finance-labels";
+import { type UserRole } from "@/lib/finance-labels";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 import { toItems } from "@/lib/resources-labels";
 import { Button } from "@/components/ui/button";
@@ -18,10 +18,61 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Field, FormLevelError, FormSelect, SubmitButton, type FormError } from "@/components/resources/form-bits";
 import { ConfirmDialog } from "@/components/resources/confirm-dialog";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import { useI18n } from "@/components/i18n-provider";
 
-const ROLE_ITEMS = toItems(ROLE_LABELS);
+export type WorkerOption = { id: string; name: string; employeeCode: string };
+export type SettingsUser = {
+  id: string; name: string; email: string; role: UserRole; banned: boolean; worker: WorkerOption | null;
+};
 
-export type SettingsUser = { id: string; name: string; email: string; role: UserRole; banned: boolean };
+/** Role picker; choosing Employee also asks which worker the login belongs to. */
+function RoleFields({
+  error, defaultRole, defaultWorkerId, workers,
+}: {
+  error: FormError;
+  defaultRole: UserRole;
+  defaultWorkerId?: string;
+  workers: WorkerOption[];
+}) {
+  const { t } = useI18n();
+  const [role, setRole] = useState<UserRole>(defaultRole);
+  const roleItems = toItems(t.enums.role);
+  return (
+    <>
+      <Field id="role" label={t.common.role} error={error}>
+        <Select name="role" value={role} onValueChange={(v) => v && setRole(v as UserRole)} items={roleItems}>
+          <SelectTrigger id="role" className="w-full"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {roleItems.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </Field>
+      {role === "EMPLOYEE" && (
+        <Field id="workerId" label={t.settings.linkedWorker} error={error}>
+          {workers.length > 0 ? (
+            <FormSelect
+              id="workerId"
+              name="workerId"
+              defaultValue={defaultWorkerId}
+              placeholder={t.settings.chooseWorker}
+              items={workers.map((w) => ({ value: w.id, label: `${w.name} (${w.employeeCode})` }))}
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {t.settings.allLinked}
+            </p>
+          )}
+          <p className="text-xs text-muted-foreground">
+            {t.settings.employeeScope}
+          </p>
+        </Field>
+      )}
+    </>
+  );
+}
 
 /** Shared dialog shell: posts the form, shows field / form errors, toasts on success. */
 function ActionDialog({
@@ -83,37 +134,36 @@ function ActionDialog({
   );
 }
 
-export function AddUserButton() {
+export function AddUserButton({ workers }: { workers: WorkerOption[] }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button onClick={() => setOpen(true)}>
         <UserPlus />
-        Add User
+        {t.settings.addUserButton}
       </Button>
       <ActionDialog
         open={open}
         onOpenChange={setOpen}
-        title="Add user"
-        fields={["name", "email", "password", "role"]}
-        submitLabel="Add user"
-        successMessage="User added"
+        title={t.settings.addUser}
+        fields={["name", "email", "password", "role", "workerId"]}
+        submitLabel={t.settings.addUser}
+        successMessage={t.settings.userAdded}
         onSubmit={(data) => createUser(data)}
       >
         {(error) => (
           <>
-            <Field id="name" label="Name" error={error}>
-              <Input id="name" name="name" placeholder="Full name" autoComplete="off" />
+            <Field id="name" label={t.common.name} error={error}>
+              <Input id="name" name="name" placeholder={t.settings.fullName} autoComplete="off" />
             </Field>
-            <Field id="email" label="Email" error={error}>
+            <Field id="email" label={t.common.email} error={error}>
               <Input id="email" name="email" type="email" placeholder="name@cmt.local" autoComplete="off" />
             </Field>
-            <Field id="password" label="Password" error={error}>
-              <Input id="password" name="password" type="password" placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`} autoComplete="new-password" />
+            <Field id="password" label={t.common.password} error={error}>
+              <Input id="password" name="password" type="password" placeholder={t.settings.atLeast(MIN_PASSWORD_LENGTH)} autoComplete="new-password" />
             </Field>
-            <Field id="role" label="Role" error={error}>
-              <FormSelect id="role" name="role" defaultValue="SUPERVISOR" items={ROLE_ITEMS} />
-            </Field>
+            <RoleFields error={error} defaultRole="SUPERVISOR" workers={workers} />
           </>
         )}
       </ActionDialog>
@@ -125,7 +175,10 @@ export function AddUserButton() {
  * Change Role and Deactivate are disabled for the signed-in owner's own row
  * (the server actions refuse it too).
  */
-export function UserRowActions({ user, isSelf }: { user: SettingsUser; isSelf: boolean }) {
+export function UserRowActions({
+  user, isSelf, workers,
+}: { user: SettingsUser; isSelf: boolean; workers: WorkerOption[] }) {
+  const { t } = useI18n();
   const [roleOpen, setRoleOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [activeOpen, setActiveOpen] = useState(false);
@@ -134,53 +187,56 @@ export function UserRowActions({ user, isSelf }: { user: SettingsUser; isSelf: b
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${user.name}`} />}>
+        <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={t.common.actionsFor(user.name)} />}>
           <MoreHorizontal />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem disabled={isSelf} onClick={() => setRoleOpen(true)}>Change Role</DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setPasswordOpen(true)}>Reset Password</DropdownMenuItem>
+          <DropdownMenuItem disabled={isSelf} onClick={() => setRoleOpen(true)}>{t.settings.changeRole}</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setPasswordOpen(true)}>{t.settings.resetPasswordMenu}</DropdownMenuItem>
           <DropdownMenuItem
             variant={active ? "destructive" : "default"}
             disabled={isSelf}
             onClick={() => setActiveOpen(true)}
           >
-            {active ? "Deactivate" : "Reactivate"}
+            {active ? t.settings.deactivate : t.settings.reactivate}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      {isSelf && <span className="sr-only">You cannot change the role of, or deactivate, your own account.</span>}
+      {isSelf && <span className="sr-only">{t.settings.selfNote}</span>}
 
       <ActionDialog
         open={roleOpen}
         onOpenChange={setRoleOpen}
-        title={`Change role for ${user.name}`}
-        description="Owner has full access. Admin and Supervisor cannot open Finance or Settings."
-        fields={["role"]}
-        submitLabel="Save role"
-        successMessage="Role updated"
-        onSubmit={(data) => updateUserRole(user.id, data.role)}
+        title={t.settings.changeRoleFor(user.name)}
+        description={t.settings.roleHelp}
+        fields={["role", "workerId"]}
+        submitLabel={t.settings.saveRole}
+        successMessage={t.settings.roleUpdated}
+        onSubmit={(data) => updateUserRole(user.id, data.role, data.workerId)}
       >
         {(error) => (
-          <Field id="role" label="Role" error={error}>
-            <FormSelect id="role" name="role" defaultValue={user.role} items={ROLE_ITEMS} />
-          </Field>
+          <RoleFields
+            error={error}
+            defaultRole={user.role}
+            defaultWorkerId={user.worker?.id}
+            workers={user.worker ? [user.worker, ...workers] : workers}
+          />
         )}
       </ActionDialog>
 
       <ActionDialog
         open={passwordOpen}
         onOpenChange={setPasswordOpen}
-        title={`Reset password for ${user.name}`}
-        description="Share the new password with the user directly."
+        title={t.settings.resetFor(user.name)}
+        description={t.settings.resetHint}
         fields={["newPassword"]}
-        submitLabel="Reset password"
-        successMessage="Password reset"
+        submitLabel={t.settings.resetPassword}
+        successMessage={t.settings.passwordReset}
         onSubmit={(data) => resetUserPassword(user.id, data.newPassword)}
       >
         {(error) => (
-          <Field id="newPassword" label="New password" error={error}>
-            <Input id="newPassword" name="newPassword" type="password" placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`} autoComplete="new-password" />
+          <Field id="newPassword" label={t.settings.newPassword} error={error}>
+            <Input id="newPassword" name="newPassword" type="password" placeholder={t.settings.atLeast(MIN_PASSWORD_LENGTH)} autoComplete="new-password" />
           </Field>
         )}
       </ActionDialog>
@@ -188,14 +244,14 @@ export function UserRowActions({ user, isSelf }: { user: SettingsUser; isSelf: b
       <ConfirmDialog
         open={activeOpen}
         onOpenChange={setActiveOpen}
-        title={active ? `Deactivate ${user.name}?` : `Reactivate ${user.name}?`}
+        title={active ? t.settings.deactivateTitle(user.name) : t.settings.reactivateTitle(user.name)}
         description={
           active
-            ? "They will be signed out everywhere and cannot sign in until reactivated."
-            : "They will be able to sign in again with their current password."
+            ? t.settings.deactivateText
+            : t.settings.reactivateText
         }
-        confirmLabel={active ? "Deactivate" : "Reactivate"}
-        successMessage={active ? "User deactivated" : "User reactivated"}
+        confirmLabel={active ? t.settings.deactivate : t.settings.reactivate}
+        successMessage={active ? t.settings.deactivated : t.settings.reactivated}
         onConfirm={() => toggleUserActive(user.id, !active)}
       />
     </>

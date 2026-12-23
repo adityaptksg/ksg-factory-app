@@ -9,8 +9,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ConfirmDialog } from "./confirm-dialog";
 import { WorkerFormDialog, type WorkerFormValues } from "./worker-form-dialog";
+import { useI18n } from "@/components/i18n-provider";
 
 export function WorkerRowActions({ worker, isActive }: { worker: WorkerFormValues; isActive: boolean }) {
+  const { t } = useI18n();
   const [editOpen, setEditOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
 
@@ -18,14 +20,14 @@ export function WorkerRowActions({ worker, isActive }: { worker: WorkerFormValue
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
-          render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${worker.name}`} />}
+          render={<Button variant="ghost" size="icon-sm" aria-label={t.common.actionsFor(worker.name)} />}
         >
           <MoreHorizontal />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onClick={() => setEditOpen(true)}>Edit</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setEditOpen(true)}>{t.common.edit}</DropdownMenuItem>
           <DropdownMenuItem variant="destructive" disabled={!isActive} onClick={() => setArchiveOpen(true)}>
-            Archive
+            {t.common.archive}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -34,10 +36,10 @@ export function WorkerRowActions({ worker, isActive }: { worker: WorkerFormValue
       <ConfirmDialog
         open={archiveOpen}
         onOpenChange={setArchiveOpen}
-        title={`Archive ${worker.name}?`}
-        description="The worker will be marked Inactive and hidden from worker pickers. Their history is kept."
-        confirmLabel="Archive"
-        successMessage="Worker archived"
+        title={t.resources.archiveTitle(worker.name)}
+        description={t.resources.archiveWorker}
+        confirmLabel={t.common.archive}
+        successMessage={t.resources.workerArchived}
         onConfirm={() => archiveWorker(worker.id)}
       />
     </>

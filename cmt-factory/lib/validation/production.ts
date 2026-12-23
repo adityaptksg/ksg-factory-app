@@ -1,49 +1,39 @@
 import { z } from "zod";
+import type { Messages } from "@/lib/i18n";
+import { blankToUndefined, businessDate, notNegative, number, optionalNote } from "./fields";
 
-/** Form fields arrive as strings; treat "" (and the Select "none" sentinel) as "not provided". */
-const blankToNull = (v: unknown) =>
-  v == null || (typeof v === "string" && (v.trim() === "" || v === "none")) ? null : v;
-const blankToUndefined = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
+/** The Select sentinel "none" also means "not provided". */
+const noneToNull = (v: unknown) => (v == null || (typeof v === "string" && (v.trim() === "" || v === "none")) ? null : v);
+const blankToZero = (v: unknown) => (typeof v === "string" && v.trim() === "" ? 0 : v);
 
-export const businessDateSchema = z.iso.date("Enter a valid date (YYYY-MM-DD).");
-
-const qty = (label: string) =>
+const qty = (t: Messages, label: string) =>
   z.preprocess(
-    (v) => (typeof v === "string" && v.trim() === "" ? 0 : v),
-    z.coerce.number({ error: `${label} must be a number.` })
-      .int(`${label} must be a whole number.`)
-      .min(0, `${label} cannot be negative.`),
+    blankToZero,
+    number(t, label).int(t.validation.whole(label)).min(0, t.validation.notNegative(label)),
   );
 
-export const productionEntrySchema = z.object({
-  entryDate: businessDateSchema,
-  orderId: z.uuid("Choose an order."),
-  workerId: z.uuid("Choose a worker."),
-  operationId: z.preprocess(blankToNull, z.uuid("Choose a valid operation.").nullable()),
-  machineId: z.preprocess(blankToNull, z.uuid("Choose a valid machine.").nullable()),
-  qtyStitched: qty("Good qty"),
-  qtyRework: qty("Rework"),
-  qtyDefect: qty("Defect"),
-  hoursWorked: z.preprocess(
-    (v) => (typeof v === "string" && v.trim() === "" ? 0 : v),
-    z.coerce.number({ error: "Hours must be a number." })
-      .min(0, "Hours cannot be negative.")
-      .max(24, "Hours cannot exceed 24."),
-  ),
-  notes: z.preprocess(blankToUndefined, z.string().trim().max(500, "Notes are too long.").optional()),
-});
+const hours = (t: Messages) => notNegative(t, t.common.hours).max(24, t.validation.max(t.common.hours, 24));
+
+export const productionEntrySchema = (t: Messages) =>
+  z.object({
+    entryDate: businessDate(t, t.common.date),
+    orderId: z.uuid(t.validation.chooseOrder),
+    workerId: z.uuid(t.validation.chooseWorker),
+    operationId: z.preprocess(noneToNull, z.uuid(t.validation.chooseOperation).nullable()),
+    machineId: z.preprocess(noneToNull, z.uuid(t.validation.chooseMachine).nullable()),
+    qtyStitched: qty(t, t.production.goodQtyField),
+    qtyRework: qty(t, t.common.rework),
+    qtyDefect: qty(t, t.common.defect),
+    hoursWorked: z.preprocess(blankToZero, hours(t)),
+    notes: optionalNote(t, t.validation.fields.notes),
+  });
 
 export const ATTENDANCE_INPUT_STATUS = ["PRESENT", "LATE", "HALF_DAY", "ABSENT"] as const;
 
-export const attendanceSchema = z.object({
-  attendanceDate: businessDateSchema,
-  workerId: z.uuid("Choose a worker."),
-  status: z.enum(ATTENDANCE_INPUT_STATUS, { error: "Choose Present, Late, Half-Day or Absent." }),
-  hoursWorked: z.preprocess(
-    blankToUndefined,
-    z.coerce.number({ error: "Hours must be a number." })
-      .min(0, "Hours cannot be negative.")
-      .max(24, "Hours cannot exceed 24.")
-      .optional(),
-  ),
-});
+export const attendanceSchema = (t: Messages) =>
+  z.object({
+    attendanceDate: businessDate(t, t.common.date),
+    workerId: z.uuid(t.validation.chooseWorker),
+    status: z.enum(ATTENDANCE_INPUT_STATUS, { error: t.validation.chooseAttendance }),
+    hoursWorked: z.preprocess(blankToUndefined, hours(t).optional()),
+  });

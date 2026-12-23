@@ -1,40 +1,36 @@
 import { z } from "zod";
 import { MACHINE_STATUS, MACHINE_TYPES, WAGE_TYPES } from "@/lib/db/schema";
+import type { Messages } from "@/lib/i18n";
+import { blankToNull, blankToUndefined, notNegative, optionalText, text } from "./fields";
 
-/** Form fields arrive as strings; treat "" as "not provided". */
-const blankToUndefined = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
-const blankToNull = (v: unknown) => (typeof v === "string" && v.trim() === "" ? null : v);
+export const idSchema = (t: Messages) => z.string({ error: t.validation.recordId }).min(1, t.validation.recordId);
 
-const optionalText = z.preprocess(blankToUndefined, z.string().trim().optional());
+export const workerSchema = (t: Messages) =>
+  z.object({
+    employeeCode: text(t, t.resources.employeeCode, 2),
+    name: text(t, t.common.name, 2),
+    skill: z.preprocess((v) => (v == null ? "" : v), z.string().trim()),
+    wageType: z.enum(WAGE_TYPES, { error: t.validation.chooseWageType }),
+    wageRate: notNegative(t, t.validation.fields.wageRate),
+  });
 
-export const idSchema = z.string().min(1, "Missing record id.");
+export const machineSchema = (t: Messages) =>
+  z.object({
+    code: text(t, t.common.code),
+    name: text(t, t.common.name),
+    type: z.enum(MACHINE_TYPES, { error: t.validation.chooseMachineType }),
+    status: machineStatusSchema(t),
+    location: optionalText(),
+    assignedWorkerId: z.preprocess(blankToNull, z.uuid(t.validation.chooseWorker).nullable()),
+  });
 
-export const workerSchema = z.object({
-  employeeCode: z.string().trim().min(2, "Employee code must be at least 2 characters."),
-  name: z.string().trim().min(2, "Name must be at least 2 characters."),
-  skill: z.preprocess((v) => (v == null ? "" : v), z.string().trim()),
-  wageType: z.enum(WAGE_TYPES, { error: "Wage type must be Daily or Piece-rate." }),
-  wageRate: z.coerce.number({ error: "Wage rate must be a number." }).min(0, "Wage rate cannot be negative."),
-});
+export const machineStatusSchema = (t: Messages) => z.enum(MACHINE_STATUS, { error: t.validation.chooseStatus });
 
-export const machineSchema = z.object({
-  code: z.string().trim().min(1, "Code is required."),
-  name: z.string().trim().min(1, "Name is required."),
-  type: z.enum(MACHINE_TYPES, { error: "Choose a valid machine type." }),
-  status: z.enum(MACHINE_STATUS, { error: "Choose a valid status." }),
-  location: optionalText,
-  assignedWorkerId: z.preprocess(blankToNull, z.uuid("Choose a valid worker.").nullable().optional()),
-});
-
-export const machineStatusSchema = z.enum(MACHINE_STATUS, { error: "Choose a valid status." });
-
-export const buyerSchema = z.object({
-  name: z.string().trim().min(2, "Name must be at least 2 characters."),
-  contactName: optionalText,
-  phone: optionalText,
-  email: z.preprocess(blankToUndefined, z.email("Enter a valid email address.").optional()),
-  defaultCmtRate: z.preprocess(
-    blankToUndefined,
-    z.coerce.number({ error: "Default CMT rate must be a number." }).min(0, "Default CMT rate cannot be negative.").optional(),
-  ),
-});
+export const buyerSchema = (t: Messages) =>
+  z.object({
+    name: text(t, t.common.name, 2),
+    contactName: optionalText(),
+    phone: optionalText(),
+    email: z.preprocess(blankToUndefined, z.email(t.validation.email).optional()),
+    defaultCmtRate: z.preprocess(blankToUndefined, notNegative(t, t.validation.fields.defaultCmtRate).optional()),
+  });

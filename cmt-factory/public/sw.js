@@ -6,9 +6,10 @@
  *   shows live data.
  * - Build assets under /_next/static/ and the app icons are cached: their file names change
  *   with every build, so a cached copy is never stale. This makes the installed app open fast.
- * - If the network is down when a page is opened, a simple "You are offline" page is shown.
+ * - If the network is down when a page is opened, a simple "You are offline" page is shown
+ *   (in the language of the cmt_locale cookie). Raise VERSION when that page changes.
  */
-const VERSION = "ksg-v1";
+const VERSION = "ksg-v2";
 const STATIC_CACHE = `${VERSION}-static`;
 const OFFLINE_URL = "/offline.html";
 

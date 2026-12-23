@@ -6,13 +6,12 @@ import { Calculator, Check, Loader2, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { finalizePayroll, generatePayroll, markPayrollItemPaid, updatePayrollItem } from "@/actions/finance";
 import type { ActionResult } from "@/lib/action-result";
-import { formatNumber } from "@/lib/orders-labels";
-import { formatIDR } from "@/lib/resources-labels";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { ConfirmDialog } from "@/components/resources/confirm-dialog";
+import { useI18n } from "@/components/i18n-provider";
 
 function useAction() {
   const router = useRouter();
@@ -33,33 +32,35 @@ function useAction() {
 }
 
 export function GeneratePayrollButton({ start, end, recalculate }: { start: string; end: string; recalculate: boolean }) {
+  const { t } = useI18n();
   const { pending, run } = useAction();
   return (
     <Button
       disabled={pending}
-      onClick={() => run(() => generatePayroll(start, end), recalculate ? "Payroll recalculated" : "Payroll generated")}
+      onClick={() => run(() => generatePayroll(start, end), recalculate ? t.finance.recalculated : t.finance.generated)}
     >
       {pending ? <Loader2 className="animate-spin" /> : <Calculator />}
-      {recalculate ? "Recalculate Payroll" : "Generate Payroll"}
+      {recalculate ? t.finance.recalculate : t.finance.generate}
     </Button>
   );
 }
 
 export function FinalizePayrollButton({ periodId }: { periodId: string }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button onClick={() => setOpen(true)}>
         <Lock />
-        Finalize Period
+        {t.finance.finalizePeriod}
       </Button>
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}
-        title="Finalize this payroll period?"
-        description="Bonuses and deductions will be locked and the period can no longer be recalculated. You can then mark workers as paid."
-        confirmLabel="Finalize"
-        successMessage="Payroll period finalized"
+        title={t.finance.finalizeTitle}
+        description={t.finance.finalizeText}
+        confirmLabel={t.finance.finalize}
+        successMessage={t.finance.finalized}
         onConfirm={() => finalizePayroll(periodId)}
       />
     </>
@@ -85,6 +86,7 @@ export type PayrollRowItem = {
 
 /** Bonus / deduction are editable only while the period is DRAFT; saved on blur or Enter. */
 export function PayrollRow({ item, status }: { item: PayrollRowItem; status: "DRAFT" | "FINALIZED" | "PAID" }) {
+  const { t, f } = useI18n();
   const { pending, run } = useAction();
   const [bonus, setBonus] = useState(String(item.bonus));
   const [deduction, setDeduction] = useState(String(item.deduction));
@@ -93,7 +95,7 @@ export function PayrollRow({ item, status }: { item: PayrollRowItem; status: "DR
 
   function save() {
     if (Number(bonus) === item.bonus && Number(deduction) === item.deduction) return;
-    run(() => updatePayrollItem(item.id, bonus, deduction), `Saved ${item.workerName}`, () => {
+    run(() => updatePayrollItem(item.id, bonus, deduction), t.finance.savedFor(item.workerName), () => {
       setBonus(String(item.bonus));
       setDeduction(String(item.deduction));
     });
@@ -107,59 +109,59 @@ export function PayrollRow({ item, status }: { item: PayrollRowItem; status: "DR
       <TableCell className="font-medium">
         {item.workerName}
         <span className="ml-2 font-mono text-xs text-muted-foreground">{item.employeeCode}</span>
-        <div className="text-xs text-muted-foreground">{daily ? "Daily" : "Piece-rate"}</div>
+        <div className="text-xs text-muted-foreground">{t.enums.wageType[item.wageType]}</div>
       </TableCell>
       <TableCell className="tabular-nums">
-        {daily ? `${formatNumber(item.daysWorked, 1)} days` : `${formatNumber(item.piecesMade, 0)} pcs`}
+        {daily ? t.finance.days(f.number(item.daysWorked, 1)) : `${f.number(item.piecesMade, 0)} pcs`}
       </TableCell>
       <TableCell className="text-right tabular-nums">
-        {formatIDR(daily ? item.baseAmount : item.pieceAmount)}
+        {f.idr(daily ? item.baseAmount : item.pieceAmount)}
         <div className="text-xs text-muted-foreground">
           {daily
-            ? `${formatNumber(item.daysWorked, 1)} × ${formatIDR(item.dailyRate)}`
-            : `${formatNumber(item.piecesMade, 0)} × ${formatIDR(item.pieceRate)}`}
+            ? `${f.number(item.daysWorked, 1)} × ${f.idr(item.dailyRate)}`
+            : `${f.number(item.piecesMade, 0)} × ${f.idr(item.pieceRate)}`}
         </div>
       </TableCell>
       <TableCell className="text-right">
         {editable ? (
           <Input
-            aria-label={`Bonus for ${item.workerName}`}
+            aria-label={t.finance.bonusFor(item.workerName)}
             type="number" min={0} step={1} inputMode="numeric"
             className="ml-auto w-28 text-right tabular-nums"
             value={bonus} disabled={pending}
             onChange={(e) => setBonus(e.target.value)} onBlur={save} onKeyDown={onKeyDown}
           />
         ) : (
-          <span className="tabular-nums">{formatIDR(item.bonus)}</span>
+          <span className="tabular-nums">{f.idr(item.bonus)}</span>
         )}
       </TableCell>
       <TableCell className="text-right">
         {editable ? (
           <Input
-            aria-label={`Deduction for ${item.workerName}`}
+            aria-label={t.finance.deductionFor(item.workerName)}
             type="number" min={0} step={1} inputMode="numeric"
             className="ml-auto w-28 text-right tabular-nums"
             value={deduction} disabled={pending}
             onChange={(e) => setDeduction(e.target.value)} onBlur={save} onKeyDown={onKeyDown}
           />
         ) : (
-          <span className="tabular-nums">{formatIDR(item.deduction)}</span>
+          <span className="tabular-nums">{f.idr(item.deduction)}</span>
         )}
       </TableCell>
-      <TableCell className="text-right font-semibold tabular-nums">{formatIDR(item.netAmount)}</TableCell>
+      <TableCell className="text-right font-semibold tabular-nums">{f.idr(item.netAmount)}</TableCell>
       <TableCell>
-        <Badge variant={item.isPaid ? "success" : "neutral"}>{item.isPaid ? "Paid" : "Unpaid"}</Badge>
+        <Badge variant={item.isPaid ? "success" : "neutral"}>{item.isPaid ? t.finance.paid : t.finance.unpaid}</Badge>
       </TableCell>
       <TableCell className="text-right">
         {!item.isPaid && (
           <Button
             size="sm" variant="outline"
             disabled={pending || status === "DRAFT"}
-            title={status === "DRAFT" ? "Finalize the period first" : undefined}
-            onClick={() => run(() => markPayrollItemPaid(item.id), `${item.workerName} marked as paid`)}
+            title={status === "DRAFT" ? t.finance.finalizeFirst : undefined}
+            onClick={() => run(() => markPayrollItemPaid(item.id), t.finance.markedPaid(item.workerName))}
           >
             {pending ? <Loader2 className="animate-spin" /> : <Check />}
-            Mark Paid
+            {t.finance.markPaid}
           </Button>
         )}
       </TableCell>

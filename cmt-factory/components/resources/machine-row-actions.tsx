@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ConfirmDialog } from "./confirm-dialog";
 import { MachineFormDialog, type MachineFormValues, type WorkerOption } from "./machine-form-dialog";
+import { useI18n } from "@/components/i18n-provider";
 
 export function MachineRowActions({
   machine, workerOptions,
@@ -16,6 +17,7 @@ export function MachineRowActions({
   machine: MachineFormValues;
   workerOptions: WorkerOption[];
 }) {
+  const { t } = useI18n();
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
@@ -23,14 +25,14 @@ export function MachineRowActions({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
-          render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${machine.code}`} />}
+          render={<Button variant="ghost" size="icon-sm" aria-label={t.common.actionsFor(machine.code)} />}
         >
           <MoreHorizontal />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onClick={() => setEditOpen(true)}>Edit</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setEditOpen(true)}>{t.common.edit}</DropdownMenuItem>
           <DropdownMenuItem variant="destructive" onClick={() => setDeleteOpen(true)}>
-            Delete
+            {t.common.delete}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -44,10 +46,10 @@ export function MachineRowActions({
       <ConfirmDialog
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title={`Delete ${machine.code}?`}
-        description="This permanently deletes the machine. Production entries that used it keep their numbers but lose the machine link. This cannot be undone."
-        confirmLabel="Delete"
-        successMessage="Machine deleted"
+        title={t.resources.deleteTitle(machine.code)}
+        description={t.resources.deleteMachine}
+        confirmLabel={t.common.delete}
+        successMessage={t.resources.machineDeleted}
         onConfirm={() => deleteMachine(machine.id)}
       />
     </>

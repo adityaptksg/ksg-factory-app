@@ -5,15 +5,14 @@ import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { createMachine, updateMachine } from "@/actions/machines";
-import {
-  MACHINE_STATUS_LABELS, MACHINE_TYPE_LABELS, toItems, type MachineStatus, type MachineType,
-} from "@/lib/resources-labels";
+import { toItems, type MachineStatus, type MachineType } from "@/lib/resources-labels";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { Field, FormLevelError, FormSelect, SubmitButton, type FormError } from "./form-bits";
+import { useI18n } from "@/components/i18n-provider";
 
 export type MachineFormValues = {
   id: string;
@@ -37,12 +36,13 @@ export function MachineFormDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<FormError>(null);
 
   const workerItems = [
-    { value: UNASSIGNED, label: "Unassigned" },
+    { value: UNASSIGNED, label: t.common.unassigned },
     ...workerOptions.map((w) => ({ value: w.id, label: `${w.name} (${w.employeeCode})` })),
   ];
 
@@ -57,7 +57,7 @@ export function MachineFormDialog({
         setError({ message: res.error, field: res.field });
         return;
       }
-      toast.success(machine ? "Machine updated" : "Machine added");
+      toast.success(machine ? t.resources.machineUpdated : t.resources.machineAdded);
       onOpenChange(false);
       router.refresh();
     });
@@ -73,37 +73,37 @@ export function MachineFormDialog({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{machine ? "Edit machine" : "Add machine"}</DialogTitle>
+          <DialogTitle>{machine ? t.resources.editMachine : t.resources.addMachine}</DialogTitle>
         </DialogHeader>
         <form onSubmit={onSubmit} className="grid gap-4" noValidate>
           <div className="grid grid-cols-2 gap-4">
-            <Field id="code" label="Code" error={error}>
+            <Field id="code" label={t.common.code} error={error}>
               <Input id="code" name="code" defaultValue={machine?.code} placeholder="SN-02" />
             </Field>
-            <Field id="name" label="Name" error={error}>
-              <Input id="name" name="name" defaultValue={machine?.name} placeholder="Single Needle 02" />
+            <Field id="name" label={t.common.name} error={error}>
+              <Input id="name" name="name" defaultValue={machine?.name} placeholder={t.resources.machineNamePlaceholder} />
             </Field>
-            <Field id="type" label="Type" error={error}>
+            <Field id="type" label={t.common.type} error={error}>
               <FormSelect
                 id="type"
                 name="type"
                 defaultValue={machine?.type ?? "SINGLE_NEEDLE"}
-                items={toItems(MACHINE_TYPE_LABELS)}
+                items={toItems(t.enums.machineType)}
               />
             </Field>
-            <Field id="status" label="Status" error={error}>
+            <Field id="status" label={t.common.status} error={error}>
               <FormSelect
                 id="status"
                 name="status"
                 defaultValue={machine?.status ?? "WORKING"}
-                items={toItems(MACHINE_STATUS_LABELS)}
+                items={toItems(t.enums.machineStatus)}
               />
             </Field>
           </div>
-          <Field id="location" label="Location" error={error}>
-            <Input id="location" name="location" defaultValue={machine?.location ?? ""} placeholder="Line A" />
+          <Field id="location" label={t.common.location} error={error}>
+            <Input id="location" name="location" defaultValue={machine?.location ?? ""} placeholder={t.resources.linePlaceholder} />
           </Field>
-          <Field id="assignedWorkerId" label="Assigned worker" error={error}>
+          <Field id="assignedWorkerId" label={t.resources.assignedWorkerField} error={error}>
             <FormSelect
               id="assignedWorkerId"
               name="assignedWorkerId"
@@ -113,7 +113,7 @@ export function MachineFormDialog({
           </Field>
           <FormLevelError error={error} fields={FIELDS} />
           <DialogFooter>
-            <SubmitButton pending={pending}>{machine ? "Save changes" : "Add machine"}</SubmitButton>
+            <SubmitButton pending={pending}>{machine ? t.common.saveChanges : t.resources.addMachine}</SubmitButton>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -122,12 +122,13 @@ export function MachineFormDialog({
 }
 
 export function AddMachineButton({ workerOptions }: { workerOptions: WorkerOption[] }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button onClick={() => setOpen(true)}>
         <Plus />
-        Add Machine
+        {t.resources.addMachineButton}
       </Button>
       <MachineFormDialog workerOptions={workerOptions} open={open} onOpenChange={setOpen} />
     </>

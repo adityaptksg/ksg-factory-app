@@ -1,37 +1,11 @@
 /**
- * Display labels and date helpers for /finance and /settings. Client-safe: type-only schema imports.
+ * Types and date helpers for /finance and /settings. Client-safe: type-only schema imports.
  */
-import type { EXPENSE_CATEGORIES, INVOICE_STATUS, PAYROLL_STATUS, ROLES } from "@/lib/db/schema";
+import type { EXPENSE_CATEGORIES, PAYROLL_STATUS, ROLES } from "@/lib/db/schema";
 
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
 export type PayrollStatus = (typeof PAYROLL_STATUS)[number];
-export type InvoiceStatus = (typeof INVOICE_STATUS)[number];
 export type UserRole = (typeof ROLES)[number];
-
-/** Stored values are already English display text. */
-export const EXPENSE_CATEGORY_ITEMS: { value: ExpenseCategory; label: string }[] = [
-  "Utilities", "Rent", "Machine Repair", "Supplies", "Petty Cash", "Other",
-].map((c) => ({ value: c as ExpenseCategory, label: c }));
-
-export const PAYROLL_STATUS_LABELS: Record<PayrollStatus, string> = {
-  DRAFT: "Draft",
-  FINALIZED: "Finalized",
-  PAID: "Paid",
-};
-
-export const INVOICE_STATUS_LABELS: Record<InvoiceStatus, string> = {
-  DRAFT: "Unpaid",
-  SENT: "Sent",
-  PARTIAL: "Partially paid",
-  PAID: "Paid",
-  VOID: "Void",
-};
-
-export const ROLE_LABELS: Record<UserRole, string> = {
-  OWNER: "Owner",
-  ADMIN: "Admin",
-  SUPERVISOR: "Supervisor",
-};
 
 /** First and last day of the month containing `today` ("YYYY-MM-DD"). */
 export function monthRange(today: string): { start: string; end: string } {

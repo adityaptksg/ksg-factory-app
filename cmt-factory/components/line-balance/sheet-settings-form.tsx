@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { updateSheetSettings } from "@/actions/line-balance";
 import { Input } from "@/components/ui/input";
 import { Field, FormLevelError, SubmitButton, type FormError } from "@/components/resources/form-bits";
+import { useI18n, useMessage } from "@/components/i18n-provider";
 
 const FIELDS = ["shiftHours", "efficiencyFactor"];
 
@@ -17,9 +18,10 @@ export function SheetSettingsForm({
   efficiencyFactor: number;
   canWrite: boolean;
 }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [error, setError] = useState<FormError>(null);
+  const [error, setError] = useMessage<NonNullable<FormError>>();
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -31,7 +33,7 @@ export function SheetSettingsForm({
         setError({ message: res.error, field: res.field });
         return;
       }
-      toast.success("Sheet settings saved");
+      toast.success(t.lineBalance.settingsSaved);
       router.refresh();
     });
   }
@@ -40,7 +42,7 @@ export function SheetSettingsForm({
     // key on values so the inputs reset when the server sends new settings
     <form key={`${shiftHours}-${efficiencyFactor}`} onSubmit={onSubmit} className="flex flex-wrap items-end gap-4" noValidate>
       <div className="w-36">
-        <Field id="shiftHours" label="Shift hours" error={error}>
+        <Field id="shiftHours" label={t.lineBalance.shiftHours} error={error}>
           <Input
             id="shiftHours"
             name="shiftHours"
@@ -55,7 +57,7 @@ export function SheetSettingsForm({
         </Field>
       </div>
       <div className="w-36">
-        <Field id="efficiencyFactor" label="Efficiency factor" error={error}>
+        <Field id="efficiencyFactor" label={t.lineBalance.efficiencyFactor} error={error}>
           <Input
             id="efficiencyFactor"
             name="efficiencyFactor"
@@ -69,7 +71,7 @@ export function SheetSettingsForm({
           />
         </Field>
       </div>
-      {canWrite && <SubmitButton pending={pending}>Save settings</SubmitButton>}
+      {canWrite && <SubmitButton pending={pending}>{t.lineBalance.saveSettings}</SubmitButton>}
       <div className="basis-full">
         <FormLevelError error={error} fields={FIELDS} />
       </div>

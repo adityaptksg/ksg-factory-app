@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import { useI18n } from "@/components/i18n-provider";
 
 const ALL = "all";
 
@@ -24,10 +25,11 @@ function useSetParam() {
 
 /** Business-day picker; writes ?date=YYYY-MM-DD to the URL. */
 export function DateFilter({ date }: { date: string }) {
+  const { t } = useI18n();
   const setParam = useSetParam();
   return (
     <div className="grid gap-1.5">
-      <Label htmlFor="production-date">Date</Label>
+      <Label htmlFor="production-date">{t.common.date}</Label>
       <Input
         id="production-date"
         type="date"
@@ -45,14 +47,15 @@ export type ProductionOrderOption = { id: string; poNumber: string; styleCode: s
 
 /** Order filter; writes ?orderId= to the URL ("All orders" removes it). */
 export function OrderFilter({ options, selectedId }: { options: ProductionOrderOption[]; selectedId: string | null }) {
+  const { t } = useI18n();
   const setParam = useSetParam();
   const items = [
-    { value: ALL, label: "All orders" },
+    { value: ALL, label: t.production.allOrders },
     ...options.map((o) => ({ value: o.id, label: [o.poNumber, o.styleCode].filter(Boolean).join(" · ") })),
   ];
   return (
     <div className="grid gap-1.5">
-      <Label htmlFor="production-order">Order</Label>
+      <Label htmlFor="production-order">{t.common.order}</Label>
       <Select
         value={selectedId ?? ALL}
         items={items}

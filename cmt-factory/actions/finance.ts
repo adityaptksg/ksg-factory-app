@@ -6,12 +6,13 @@ import { db } from "@/lib/db";
 import { expenses, invoices, orders, payrollItems, payrollPeriods } from "@/lib/db/schema";
 import { assertOwner } from "@/lib/guards";
 import { logAudit } from "@/lib/audit";
+import { i18nFor } from "@/lib/i18n";
+import { getI18n } from "@/lib/i18n/server";
 import { notFound, toActionError, type ActionResult } from "@/lib/action-result";
 import { idSchema } from "@/lib/validation/resources";
 import { dateRangeSchema, expenseSchema, paymentSchema, payrollAdjustmentSchema } from "@/lib/validation/finance";
 import { computePayrollInputs } from "@/lib/data/finance";
 import { toDateInput } from "@/lib/orders-labels";
-import { formatIDR } from "@/lib/resources-labels";
 
 /*
  * OWNER-only. Every action calls assertOwner() BEFORE its try/catch: for any other
@@ -22,8 +23,9 @@ import { formatIDR } from "@/lib/resources-labels";
 
 export async function createExpense(raw: unknown): Promise<ActionResult> {
   const session = await assertOwner();
+  const { t } = await getI18n();
   try {
-    const data = expenseSchema.parse(raw);
+    const data = expenseSchema(t).parse(raw);
     const [row] = await db
       .insert(expenses)
       .values({ ...data, paymentMethod: data.paymentMethod ?? null, recordedBy: session.user.id })
@@ -38,9 +40,10 @@ export async function createExpense(raw: unknown): Promise<ActionResult> {
 
 export async function updateExpense(id: unknown, raw: unknown): Promise<ActionResult> {
   const session = await assertOwner();
+  const { t } = await getI18n();
   try {
-    const expenseId = idSchema.parse(id);
-    const data = expenseSchema.parse(raw);
+    const expenseId = idSchema(t).parse(id);
+    const data = expenseSchema(t).parse(raw);
     const rows = await db
       .update(expenses)
       .set({ ...data, paymentMethod: data.paymentMethod ?? null, updatedAt: new Date() })
@@ -57,8 +60,9 @@ export async function updateExpense(id: unknown, raw: unknown): Promise<ActionRe
 
 export async function deleteExpense(id: unknown): Promise<ActionResult> {
   const session = await assertOwner();
+  const { t } = await getI18n();
   try {
-    const expenseId = idSchema.parse(id);
+    const expenseId = idSchema(t).parse(id);
     const rows = await db
       .delete(expenses)
       .where(eq(expenses.id, expenseId))
@@ -94,8 +98,9 @@ function syncPeriodTotal(tx: Pick<typeof db, "update">, periodId: string) {
  */
 export async function generatePayroll(startDate: unknown, endDate: unknown): Promise<ActionResult> {
   const session = await assertOwner();
+  const { t, f } = await getI18n();
   try {
-    const { startDate: start, endDate: end } = dateRangeSchema.parse({ startDate, endDate });
+    const { startDate: start, endDate: end } = dateRangeSchema(t).parse({ startDate, endDate });
 
     const [existing] = await db
       .select({ id: payrollPeriods.id, status: payrollPeriods.status })
@@ -103,7 +108,7 @@ export async function generatePayroll(startDate: unknown, endDate: unknown): Pro
       .where(and(eq(payrollPeriods.periodStart, start), eq(payrollPeriods.periodEnd, end)))
       .limit(1);
     if (existing && existing.status !== "DRAFT") {
-      return { ok: false, error: "This payroll period is finalized and can no longer be recalculated." };
+      return { ok: false, error: t.finance.errFinalRecalc };
     }
     const [overlap] = await db
       .select({ s: payrollPeriods.periodStart, e: payrollPeriods.periodEnd })
@@ -115,11 +120,11 @@ export async function generatePayroll(startDate: unknown, endDate: unknown): Pro
       ))
       .limit(1);
     if (overlap) {
-      return { ok: false, error: `These dates overlap an existing payroll period (${overlap.s} to ${overlap.e}).` };
+      return { ok: false, error: t.finance.errOverlap(f.businessDate(overlap.s), f.businessDate(overlap.e)) };
     }
 
     const inputs = await computePayrollInputs(start, end);
-    if (inputs.length === 0) return { ok: false, error: "There are no active workers to pay." };
+    if (inputs.length === 0) return { ok: false, error: t.finance.errNoWorkers };
 
     const periodId = db.transaction((tx) => {
       const id =
@@ -147,15 +152,16 @@ export async function generatePayroll(startDate: unknown, endDate: unknown): Pro
     revalidatePath("/finance", "layout");
     return { ok: true };
   } catch (err) {
-    return toActionError(err, { message: "A payroll period for these dates already exists." });
+    return toActionError(err, (t) => ({ message: t.finance.errPeriodExists }));
   }
 }
 
 export async function updatePayrollItem(id: unknown, bonus: unknown, deduction: unknown): Promise<ActionResult> {
   const session = await assertOwner();
+  const { t } = await getI18n();
   try {
-    const itemId = idSchema.parse(id);
-    const adj = payrollAdjustmentSchema.parse({ bonus, deduction });
+    const itemId = idSchema(t).parse(id);
+    const adj = payrollAdjustmentSchema(t).parse({ bonus, deduction });
     const [item] = await db
       .select({
         periodId: payrollItems.periodId,
@@ -169,10 +175,10 @@ export async function updatePayrollItem(id: unknown, bonus: unknown, deduction: 
       .limit(1);
     if (!item) return notFound();
     if (item.status !== "DRAFT") {
-      return { ok: false, error: "This payroll period is finalized and can no longer be edited." };
+      return { ok: false, error: t.finance.errFinalEdit };
     }
     const netAmount = net({ ...item, ...adj });
-    if (netAmount < 0) return { ok: false, error: "Deduction cannot exceed the worker's gross pay.", field: "deduction" };
+    if (netAmount < 0) return { ok: false, error: t.finance.errDeduction, field: "deduction" };
 
     db.transaction((tx) => {
       tx.update(payrollItems).set({ ...adj, netAmount }).where(eq(payrollItems.id, itemId)).run();
@@ -188,14 +194,15 @@ export async function updatePayrollItem(id: unknown, bonus: unknown, deduction: 
 
 export async function finalizePayroll(periodId: unknown): Promise<ActionResult> {
   const session = await assertOwner();
+  const { t } = await getI18n();
   try {
-    const id = idSchema.parse(periodId);
+    const id = idSchema(t).parse(periodId);
     const rows = await db
       .update(payrollPeriods)
       .set({ status: "FINALIZED", finalizedAt: new Date(), updatedAt: new Date() })
       .where(and(eq(payrollPeriods.id, id), eq(payrollPeriods.status, "DRAFT")))
       .returning({ id: payrollPeriods.id });
-    if (rows.length === 0) return { ok: false, error: "Only a draft payroll period can be finalized." };
+    if (rows.length === 0) return { ok: false, error: t.finance.errOnlyDraft };
     await logAudit(session, "payroll.finalize", "payroll_periods", id);
     revalidatePath("/finance", "layout");
     return { ok: true };
@@ -206,8 +213,9 @@ export async function finalizePayroll(periodId: unknown): Promise<ActionResult> 
 
 export async function markPayrollItemPaid(itemId: unknown): Promise<ActionResult> {
   const session = await assertOwner();
+  const { t } = await getI18n();
   try {
-    const id = idSchema.parse(itemId);
+    const id = idSchema(t).parse(itemId);
     const [item] = await db
       .select({ periodId: payrollItems.periodId, status: payrollPeriods.status, isPaid: payrollItems.isPaid })
       .from(payrollItems)
@@ -215,7 +223,7 @@ export async function markPayrollItemPaid(itemId: unknown): Promise<ActionResult
       .where(eq(payrollItems.id, id))
       .limit(1);
     if (!item) return notFound();
-    if (item.status === "DRAFT") return { ok: false, error: "Finalize the payroll period before marking workers as paid." };
+    if (item.status === "DRAFT") return { ok: false, error: t.finance.errFinalizeFirst };
     if (item.isPaid) return { ok: true };
 
     const periodPaid = db.transaction((tx) => {
@@ -247,9 +255,10 @@ export async function markPayrollItemPaid(itemId: unknown): Promise<ActionResult
  */
 export async function recordInvoicePayment(orderId: unknown, raw: unknown): Promise<ActionResult> {
   const session = await assertOwner();
+  const { t, f } = await getI18n();
   try {
-    const id = idSchema.parse(orderId);
-    const { amount, paymentNotes } = paymentSchema.parse(raw);
+    const id = idSchema(t).parse(orderId);
+    const { amount, paymentNotes } = paymentSchema(t).parse(raw);
     const [order] = await db
       .select({
         id: orders.id, poNumber: orders.poNumber, buyerId: orders.buyerId,
@@ -262,7 +271,7 @@ export async function recordInvoicePayment(orderId: unknown, raw: unknown): Prom
     const rate = order.cmtRate ?? 0;
     const total = order.quantity * rate;
     if (total <= 0) {
-      return { ok: false, error: "Set a quantity and CMT rate on this order before recording payments." };
+      return { ok: false, error: t.finance.errNoValue };
     }
 
     const today = toDateInput(new Date());
@@ -291,7 +300,8 @@ export async function recordInvoicePayment(orderId: unknown, raw: unknown): Prom
       if (amount > outstanding) return { rejected: true, outstanding };
 
       const paidAmount = invoice.paidAmount + amount;
-      const line = `${today}: ${formatIDR(amount)}${paymentNotes ? ` (${paymentNotes})` : ""}`;
+      // Stored text: always in the English format, so the payment log reads the same whoever recorded it.
+      const line = `${today}: ${i18nFor("en").f.idr(amount)}${paymentNotes ? ` (${paymentNotes})` : ""}`;
       tx.update(invoices)
         .set({
           quantity: order.quantity, rate, subtotal: total, total, paidAmount,
@@ -309,8 +319,8 @@ export async function recordInvoicePayment(orderId: unknown, raw: unknown): Prom
         ok: false,
         field: "amount",
         error: result.outstanding <= 0
-          ? "This order is already fully paid."
-          : `Amount exceeds the outstanding balance of ${formatIDR(result.outstanding)}.`,
+          ? t.finance.errFullyPaid
+          : t.finance.errOutstanding(f.idr(result.outstanding)),
       };
     }
     await logAudit(session, "invoice.payment", "invoices", result.invoiceId, { orderId: order.id, amount, paymentNotes });

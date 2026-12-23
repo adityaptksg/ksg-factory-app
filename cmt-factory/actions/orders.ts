@@ -6,12 +6,14 @@ import { db } from "@/lib/db";
 import { orders, orderStatusLogs } from "@/lib/db/schema";
 import { assertPermission } from "@/lib/guards";
 import { logAudit } from "@/lib/audit";
+import type { Messages } from "@/lib/i18n";
+import { getI18n } from "@/lib/i18n/server";
 import { hasPermission, type Role } from "@/lib/permissions";
 import { notFound, toActionError, type ActionResult } from "@/lib/action-result";
 import { idSchema } from "@/lib/validation/resources";
 import { orderSchema, orderStatusSchema } from "@/lib/validation/orders";
 
-const DUPLICATE = { message: "This buyer already has an order with this PO number.", field: "poNumber" };
+const DUPLICATE = (t: Messages) => ({ message: t.orders.duplicatePo, field: "poNumber" });
 
 function revalidate() {
   revalidatePath("/orders");
@@ -22,8 +24,8 @@ function revalidate() {
  * cmtRate is written only by users who also hold orders.pricing. orders.write is
  * OWNER/ADMIN today, but if it is ever granted to SUPERVISOR they cannot touch pricing.
  */
-async function parseOrder(session: { user: { role?: string | null } }, input: unknown) {
-  const data = orderSchema.parse(input);
+async function parseOrder(session: { user: { role?: string | null } }, input: unknown, t: Messages) {
+  const data = orderSchema(t).parse(input);
   const canPrice = await hasPermission(session.user.role as Role, "orders.pricing");
   if (canPrice) return { ...data, cmtRate: data.cmtRate ?? null };
   const rest = { ...data };
@@ -34,7 +36,8 @@ async function parseOrder(session: { user: { role?: string | null } }, input: un
 export async function createOrder(input: unknown): Promise<ActionResult> {
   try {
     const session = await assertPermission("orders.write");
-    const data = await parseOrder(session, input);
+    const { t } = await getI18n();
+    const data = await parseOrder(session, input, t);
     const [row] = await db
       .insert(orders)
       .values({ ...data, orderDate: new Date(), createdBy: session.user.id })
@@ -50,8 +53,9 @@ export async function createOrder(input: unknown): Promise<ActionResult> {
 export async function updateOrder(id: unknown, input: unknown): Promise<ActionResult> {
   try {
     const session = await assertPermission("orders.write");
-    const orderId = idSchema.parse(id);
-    const data = await parseOrder(session, input);
+    const { t } = await getI18n();
+    const orderId = idSchema(t).parse(id);
+    const data = await parseOrder(session, input, t);
     const rows = await db
       .update(orders)
       .set({ ...data, deadline: data.deadline ?? null, styleCode: data.styleCode ?? null, updatedAt: new Date() })
@@ -70,8 +74,9 @@ export async function updateOrder(id: unknown, input: unknown): Promise<ActionRe
 export async function updateOrderStatus(id: unknown, status: unknown): Promise<ActionResult> {
   try {
     const session = await assertPermission("orders.update_status");
-    const orderId = idSchema.parse(id);
-    const next = orderStatusSchema.parse(status);
+    const { t } = await getI18n();
+    const orderId = idSchema(t).parse(id);
+    const next = orderStatusSchema(t).parse(status);
     const [current] = await db
       .select({ status: orders.status })
       .from(orders)

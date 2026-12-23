@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { MoreHorizontal, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { deleteProductionEntry, upsertProductionEntry } from "@/actions/production";
-import { formatNumber } from "@/lib/orders-labels";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -20,6 +19,7 @@ import {
 import { Field, FormLevelError, FormSelect, SubmitButton, type FormError } from "@/components/resources/form-bits";
 import { ConfirmDialog } from "@/components/resources/confirm-dialog";
 import type { ProductionOrderOption } from "./production-filters";
+import { useI18n } from "@/components/i18n-provider";
 
 export type EntryFormOptions = {
   workers: { id: string; name: string; employeeCode: string }[];
@@ -57,6 +57,7 @@ export function EntryFormDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { t, f } = useI18n();
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<FormError>(null);
@@ -65,7 +66,7 @@ export function EntryFormDialog({
   // An entry may belong to an order that is no longer active; keep it selectable when editing.
   const orderOptions =
     entry && !options.orders.some((o) => o.id === entry.orderId)
-      ? [...options.orders, { id: entry.orderId, poNumber: "Current order", styleCode: null }]
+      ? [...options.orders, { id: entry.orderId, poNumber: t.production.currentOrder, styleCode: null }]
       : options.orders;
   const orderItems = orderOptions.map((o) => ({
     value: o.id,
@@ -73,13 +74,13 @@ export function EntryFormDialog({
   }));
   const workerItems = options.workers.map((w) => ({ value: w.id, label: `${w.name} (${w.employeeCode})` }));
   const operationItems = [
-    { value: NONE, label: "General work (no target)" },
+    { value: NONE, label: t.production.generalNoTarget },
     ...options.operations
       .filter((op) => op.orderId === orderId)
-      .map((op) => ({ value: op.id, label: `${op.name} · target ${formatNumber(op.targetOp, 0)}/day` })),
+      .map((op) => ({ value: op.id, label: t.production.opTarget(op.name, f.number(op.targetOp, 0)) })),
   ];
   const machineItems = [
-    { value: NONE, label: "None" },
+    { value: NONE, label: t.common.none },
     ...options.machines.map((m) => ({ value: m.id, label: `${m.name} (${m.code})` })),
   ];
 
@@ -93,7 +94,7 @@ export function EntryFormDialog({
         setError({ message: res.error, field: res.field });
         return;
       }
-      toast.success(entry ? "Entry updated" : "Entry saved");
+      toast.success(entry ? t.production.entryUpdated : t.production.entrySaved);
       onOpenChange(false);
       router.refresh();
     });
@@ -109,22 +110,22 @@ export function EntryFormDialog({
     >
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{entry ? "Edit entry" : "Add entry"}</DialogTitle>
+          <DialogTitle>{entry ? t.production.editEntry : t.production.addEntry}</DialogTitle>
         </DialogHeader>
         <form onSubmit={onSubmit} className="grid gap-4" noValidate>
-          <Field id="workerId" label="Worker" error={error}>
+          <Field id="workerId" label={t.common.worker} error={error}>
             <FormSelect
               id="workerId"
               name="workerId"
               defaultValue={entry?.workerId}
               items={workerItems}
-              placeholder="Select a worker"
+              placeholder={t.production.selectWorker}
             />
           </Field>
-          <Field id="orderId" label="Order" error={error}>
+          <Field id="orderId" label={t.common.order} error={error}>
             <Select value={orderId} items={orderItems} onValueChange={(v) => setOrderId((v as string | null) ?? null)}>
               <SelectTrigger id="orderId" className="w-full">
-                <SelectValue placeholder="Select an order" />
+                <SelectValue placeholder={t.production.selectOrder} />
               </SelectTrigger>
               <SelectContent>
                 {orderItems.map((item) => (
@@ -136,7 +137,7 @@ export function EntryFormDialog({
             </Select>
           </Field>
           <div className="grid grid-cols-2 gap-4">
-            <Field id="operationId" label="Operation (optional)" error={error}>
+            <Field id="operationId" label={t.production.operationOptional} error={error}>
               {/* Remount when the order changes so a stale operation is never submitted. */}
               <FormSelect
                 key={orderId ?? NONE}
@@ -146,35 +147,35 @@ export function EntryFormDialog({
                 items={operationItems}
               />
             </Field>
-            <Field id="machineId" label="Machine (optional)" error={error}>
+            <Field id="machineId" label={t.production.machineOptional} error={error}>
               <FormSelect id="machineId" name="machineId" defaultValue={entry?.machineId ?? NONE} items={machineItems} />
             </Field>
           </div>
           <div className="grid grid-cols-4 gap-4">
-            <Field id="qtyStitched" label="Good qty" error={error}>
+            <Field id="qtyStitched" label={t.production.goodQtyField} error={error}>
               <Input id="qtyStitched" name="qtyStitched" type="number" min={0} step={1} inputMode="numeric" defaultValue={entry?.qtyStitched ?? ""} placeholder="0" />
             </Field>
-            <Field id="qtyRework" label="Rework" error={error}>
+            <Field id="qtyRework" label={t.common.rework} error={error}>
               <Input id="qtyRework" name="qtyRework" type="number" min={0} step={1} inputMode="numeric" defaultValue={entry?.qtyRework ?? ""} placeholder="0" />
             </Field>
-            <Field id="qtyDefect" label="Defect" error={error}>
+            <Field id="qtyDefect" label={t.common.defect} error={error}>
               <Input id="qtyDefect" name="qtyDefect" type="number" min={0} step={1} inputMode="numeric" defaultValue={entry?.qtyDefect ?? ""} placeholder="0" />
             </Field>
-            <Field id="hoursWorked" label="Hours" error={error}>
+            <Field id="hoursWorked" label={t.common.hours} error={error}>
               <Input id="hoursWorked" name="hoursWorked" type="number" min={0} max={24} step="any" inputMode="decimal" defaultValue={entry?.hoursWorked ?? 8} />
             </Field>
           </div>
-          <Field id="notes" label="Notes (optional)" error={error}>
-            <Input id="notes" name="notes" defaultValue={entry?.notes ?? ""} placeholder="e.g. Needle change at 10:00" />
+          <Field id="notes" label={t.production.notesOptional} error={error}>
+            <Input id="notes" name="notes" defaultValue={entry?.notes ?? ""} placeholder={t.production.notesPlaceholder} />
           </Field>
           {!entry && (
             <p className="text-xs text-muted-foreground">
-              Saving again for the same worker, order and operation on this date updates the existing entry.
+              {t.production.upsertNote}
             </p>
           )}
           <FormLevelError error={error} fields={FIELDS} />
           <DialogFooter>
-            <SubmitButton pending={pending}>{entry ? "Save changes" : "Save entry"}</SubmitButton>
+            <SubmitButton pending={pending}>{entry ? t.common.saveChanges : t.production.saveEntry}</SubmitButton>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -189,12 +190,13 @@ export function AddEntryButton({
   options: EntryFormOptions;
   defaultOrderId: string | null;
 }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button onClick={() => setOpen(true)}>
         <Plus />
-        Add Entry
+        {t.production.addEntryButton}
       </Button>
       {open && (
         <EntryFormDialog
@@ -217,19 +219,20 @@ export function EntryRowActions({
   options: EntryFormOptions;
   label: string;
 }) {
+  const { t } = useI18n();
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${label}`} />}>
+        <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={t.common.actionsFor(label)} />}>
           <MoreHorizontal />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onClick={() => setEditOpen(true)}>Edit</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setEditOpen(true)}>{t.common.edit}</DropdownMenuItem>
           <DropdownMenuItem variant="destructive" onClick={() => setDeleteOpen(true)}>
-            Delete
+            {t.common.delete}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -240,10 +243,10 @@ export function EntryRowActions({
       <ConfirmDialog
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title={`Delete entry for ${label}?`}
-        description="This output entry will be removed. This cannot be undone."
-        confirmLabel="Delete"
-        successMessage="Entry deleted"
+        title={t.production.deleteTitle(label)}
+        description={t.production.deleteText}
+        confirmLabel={t.common.delete}
+        successMessage={t.production.entryDeleted}
         onConfirm={() => deleteProductionEntry(entry.id)}
       />
     </>

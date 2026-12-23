@@ -11,6 +11,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
     "db:seed": "dotenv -e .env -- tsx --conditions=react-server lib/db/seed.ts",
+    "db:seed-employee": "dotenv -e .env -- tsx --conditions=react-server scripts/seed-employee.ts",
+    "test": "tsx --test tests/*.test.ts",
     "db:studio": "drizzle-kit studio",
     "start:next": "next start -H 0.0.0.0 -p 3000",
     "db:reset-prod": "dotenv -e .env.local -e .env -- tsx --conditions=react-server scripts/reset-prod.ts",

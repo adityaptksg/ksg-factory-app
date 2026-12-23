@@ -9,8 +9,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ConfirmDialog } from "./confirm-dialog";
 import { BuyerFormDialog, type BuyerFormValues } from "./buyer-form-dialog";
+import { useI18n } from "@/components/i18n-provider";
 
 export function BuyerRowActions({ buyer, isActive }: { buyer: BuyerFormValues; isActive: boolean }) {
+  const { t } = useI18n();
   const [editOpen, setEditOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
 
@@ -18,14 +20,14 @@ export function BuyerRowActions({ buyer, isActive }: { buyer: BuyerFormValues; i
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
-          render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${buyer.name}`} />}
+          render={<Button variant="ghost" size="icon-sm" aria-label={t.common.actionsFor(buyer.name)} />}
         >
           <MoreHorizontal />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onClick={() => setEditOpen(true)}>Edit</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setEditOpen(true)}>{t.common.edit}</DropdownMenuItem>
           <DropdownMenuItem variant="destructive" disabled={!isActive} onClick={() => setArchiveOpen(true)}>
-            Archive
+            {t.common.archive}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -34,10 +36,10 @@ export function BuyerRowActions({ buyer, isActive }: { buyer: BuyerFormValues; i
       <ConfirmDialog
         open={archiveOpen}
         onOpenChange={setArchiveOpen}
-        title={`Archive ${buyer.name}?`}
-        description="The buyer will be marked Inactive and hidden from new orders. Existing orders and invoices are kept."
-        confirmLabel="Archive"
-        successMessage="Buyer archived"
+        title={t.resources.archiveTitle(buyer.name)}
+        description={t.resources.archiveBuyer}
+        confirmLabel={t.common.archive}
+        successMessage={t.resources.buyerArchived}
         onConfirm={() => archiveBuyer(buyer.id)}
       />
     </>

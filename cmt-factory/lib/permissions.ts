@@ -4,21 +4,26 @@ import { PERMISSIONS, type PermissionKey } from "./permission-catalog";
 // scripts and server startup can use it too. Re-exported here for existing imports.
 export { PERMISSIONS, SUPERVISOR_DEFAULTS, PERMISSION_GROUPS, type PermissionKey } from "./permission-catalog";
 
-export type Role = "OWNER" | "ADMIN" | "SUPERVISOR";
+export type Role = "OWNER" | "ADMIN" | "SUPERVISOR" | "EMPLOYEE";
 
 const OWNER_ONLY_PREFIXES = ["finance.", "settings."];
 
 /**
  * Permissions that reveal money: CMT rates and order values (orders.pricing), wages and
  * buyer default rates (resources.write gates both), the dashboard finance card.
- * A SUPERVISOR never holds them, whatever role_permissions says.
+ * The timesheet (GPS punches, leave reasons) is for OWNER and ADMIN.
+ * A SUPERVISOR never holds any of these, whatever role_permissions says.
  */
-const NEVER_FOR_SUPERVISOR = new Set<PermissionKey>(["orders.pricing", "resources.write", "dashboard.financials"]);
+const NEVER_FOR_SUPERVISOR = new Set<PermissionKey>([
+  "orders.pricing", "resources.write", "dashboard.financials", "timesheet.view",
+]);
 
 const cache = new Map<Role, Set<string>>();
 export function invalidatePermissionCache() { cache.clear(); }
 
 export async function hasPermission(role: Role, key: PermissionKey): Promise<boolean> {
+  // EMPLOYEE has no management permission at all, unconditionally: only /my-portal and its APIs.
+  if (role === "EMPLOYEE") return false;
   // Finance and Settings are OWNER-only, unconditionally (Loop 4). Not editable via role_permissions.
   if (OWNER_ONLY_PREFIXES.some((p) => key.startsWith(p))) return role === "OWNER";
   // OWNER and ADMIN hold every other permission, unconditionally.

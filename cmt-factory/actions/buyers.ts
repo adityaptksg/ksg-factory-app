@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { buyers } from "@/lib/db/schema";
 import { assertPermission } from "@/lib/guards";
 import { logAudit } from "@/lib/audit";
+import { getI18n } from "@/lib/i18n/server";
 import { notFound, toActionError, type ActionResult } from "@/lib/action-result";
 import { buyerSchema, idSchema } from "@/lib/validation/resources";
 
@@ -14,7 +15,8 @@ import { buyerSchema, idSchema } from "@/lib/validation/resources";
 export async function createBuyer(input: unknown): Promise<ActionResult> {
   try {
     const session = await assertPermission("resources.write");
-    const data = buyerSchema.parse(input);
+    const { t } = await getI18n();
+    const data = buyerSchema(t).parse(input);
     const [row] = await db.insert(buyers).values(data).returning({ id: buyers.id });
     await logAudit(session, "buyer.create", "buyers", row.id, data);
     revalidatePath("/resources/buyers");
@@ -27,8 +29,9 @@ export async function createBuyer(input: unknown): Promise<ActionResult> {
 export async function updateBuyer(id: unknown, input: unknown): Promise<ActionResult> {
   try {
     const session = await assertPermission("resources.write");
-    const buyerId = idSchema.parse(id);
-    const data = buyerSchema.parse(input);
+    const { t } = await getI18n();
+    const buyerId = idSchema(t).parse(id);
+    const data = buyerSchema(t).parse(input);
     const rows = await db
       .update(buyers)
       .set({
@@ -54,7 +57,8 @@ export async function updateBuyer(id: unknown, input: unknown): Promise<ActionRe
 export async function archiveBuyer(id: unknown): Promise<ActionResult> {
   try {
     const session = await assertPermission("resources.write");
-    const buyerId = idSchema.parse(id);
+    const { t } = await getI18n();
+    const buyerId = idSchema(t).parse(id);
     const rows = await db
       .update(buyers)
       .set({ isActive: false, updatedAt: new Date() })

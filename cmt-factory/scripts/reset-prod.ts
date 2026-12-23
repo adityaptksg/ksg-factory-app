@@ -17,10 +17,10 @@ import { getTableName } from "drizzle-orm";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { db, sqlite } from "../lib/db";
 import {
-  account, assets, attendance, auditLogs, buyers, expenses, fabricReceipts, invoices,
-  lineBalanceOperations, lineBalanceSheets, loginThrottle, machines, orderSizes, orderStatusLogs, orders,
+  account, assets, attendance, auditLogs, buyers, expenses, fabricReceipts, factorySettings, invoices,
+  leaveRequests, lineBalanceOperations, lineBalanceSheets, loginThrottle, machines, orderSizes, orderStatusLogs, orders,
   payrollItems, payrollPeriods, permissions, productionEntries, rolePermissions, session,
-  user, verification, workers,
+  timePunches, user, verification, workers,
 } from "../lib/db/schema";
 import { PERMISSION_GROUPS, PERMISSIONS, SUPERVISOR_DEFAULTS } from "../lib/permission-catalog";
 import { backupDir } from "../lib/paths";
@@ -30,7 +30,7 @@ const CONFIRM_PHRASE = "RESET PRODUCTION DATA";
 
 /** Children before parents, so foreign keys never block a delete. */
 const TABLES_IN_DELETE_ORDER = [
-  productionEntries, attendance, payrollItems, payrollPeriods, expenses, invoices,
+  productionEntries, timePunches, leaveRequests, factorySettings, attendance, payrollItems, payrollPeriods, expenses, invoices,
   orderStatusLogs, fabricReceipts, orderSizes, orders, lineBalanceOperations,
   lineBalanceSheets, machines, assets, workers, buyers, auditLogs, rolePermissions,
   permissions, loginThrottle, verification, session, account, user,

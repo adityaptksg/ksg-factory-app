@@ -1,7 +1,6 @@
 import { requireUser } from "@/lib/guards";
 import { hasPermission, type Role } from "@/lib/permissions";
 import { listWorkers } from "@/lib/data/workers";
-import { WAGE_TYPE_LABELS, formatIDR } from "@/lib/resources-labels";
 import { Badge } from "@/components/ui/badge";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
@@ -9,8 +8,10 @@ import {
 import { TableEmpty } from "@/components/empty-state";
 import { AddWorkerButton } from "@/components/resources/worker-form-dialog";
 import { WorkerRowActions } from "@/components/resources/worker-row-actions";
+import { getI18n } from "@/lib/i18n/server";
 
 export default async function WorkersPage() {
+  const { t, f } = await getI18n();
   const session = await requireUser();
   const canWrite = await hasPermission(session.user.role as Role, "resources.write");
   // Projection: wage columns are not even selected for supervisors.
@@ -19,24 +20,24 @@ export default async function WorkersPage() {
   return (
     <section aria-labelledby="workers-heading">
       <div className="mb-4 flex items-center justify-between gap-4">
-        <h2 id="workers-heading" className="text-lg font-medium">Workers</h2>
+        <h2 id="workers-heading" className="text-lg font-medium">{t.resources.workers}</h2>
         {canWrite && <AddWorkerButton />}
       </div>
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Code</TableHead>
-            <TableHead>Name</TableHead>
-            <TableHead>Skill</TableHead>
-            <TableHead>Status</TableHead>
-            {canWrite && <TableHead>Wage Type</TableHead>}
-            {canWrite && <TableHead className="text-right">Wage Rate</TableHead>}
-            {canWrite && <TableHead className="w-12"><span className="sr-only">Actions</span></TableHead>}
+            <TableHead>{t.common.code}</TableHead>
+            <TableHead>{t.common.name}</TableHead>
+            <TableHead>{t.resources.skill}</TableHead>
+            <TableHead>{t.common.status}</TableHead>
+            {canWrite && <TableHead>{t.resources.wageType}</TableHead>}
+            {canWrite && <TableHead className="text-right">{t.resources.wageRate}</TableHead>}
+            {canWrite && <TableHead className="w-12"><span className="sr-only">{t.common.actions}</span></TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
           {rows.length === 0 && (
-            <TableEmpty colSpan={canWrite ? 7 : 4} title="No workers yet" hint="Add operators to assign them to machines, attendance and payroll." />
+            <TableEmpty colSpan={canWrite ? 7 : 4} title={t.resources.noWorkers} hint={t.resources.noWorkersHint} />
           )}
           {rows.map((w) => {
             // Present only when the query selected them (canWrite).
@@ -47,14 +48,14 @@ export default async function WorkersPage() {
                 <TableCell className="font-medium">{w.name}</TableCell>
                 <TableCell>{w.skill || "—"}</TableCell>
                 <TableCell>
-                  <Badge variant={w.isActive ? "success" : "neutral"}>{w.isActive ? "Active" : "Inactive"}</Badge>
+                  <Badge variant={w.isActive ? "success" : "neutral"}>{w.isActive ? t.common.active : t.common.inactive}</Badge>
                 </TableCell>
                 {wage && (
                   <>
                     <TableCell>
-                      <Badge variant="outline">{WAGE_TYPE_LABELS[wage.wageType]}</Badge>
+                      <Badge variant="outline">{t.enums.wageType[wage.wageType]}</Badge>
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">{formatIDR(wage.wageRate)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{f.idr(wage.wageRate)}</TableCell>
                     <TableCell>
                       <WorkerRowActions
                         isActive={w.isActive}

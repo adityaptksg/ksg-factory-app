@@ -29,7 +29,7 @@ Conventions:
 /* ------------------------------------------------------------------ */
 /* Enums (exported for UI reuse)                                       */
 /* ------------------------------------------------------------------ */
-export const ROLES = ["OWNER", "ADMIN", "SUPERVISOR"] as const;
+export const ROLES = ["OWNER", "ADMIN", "SUPERVISOR", "EMPLOYEE"] as const;
 /** Single workflow column for an order; replaces the Loop 0 per-process status columns. */
 export const ORDER_STATUS = ["PENDING", "CUTTING", "STITCHING", "FINISHING", "DELIVERED"] as const;
 export const PROCESS_STATUS = ["PENDING", "IN_PROGRESS", "DONE"] as const;
@@ -42,6 +42,8 @@ export const MACHINE_TYPES = [
 ] as const;
 export const WORKER_SECTIONS = ["CUTTING", "SEWING", "FINISHING", "QC", "PACKING", "GENERAL"] as const;
 export const ATTENDANCE_STATUS = ["PRESENT", "LATE", "HALF_DAY", "LEAVE", "ABSENT"] as const;
+export const LEAVE_TYPES = ["SICK", "CASUAL", "EMERGENCY", "UNPAID"] as const;
+export const LEAVE_STATUS = ["PENDING", "APPROVED", "REJECTED"] as const;
 export const MACHINE_STATUS = ["WORKING", "MAINTENANCE", "BROKEN"] as const;
 export const WAGE_TYPES = ["DAILY", "PIECE_RATE"] as const;
 export const ASSET_CONDITION = ["GOOD", "FAIR", "POOR", "DISPOSED"] as const;
@@ -93,6 +95,18 @@ export const loginThrottle = sqliteTable("login_throttle", {
   failures: integer("failures").notNull().default(0),
   windowStart: integer("window_start").notNull(),
   lockedUntil: integer("locked_until"),
+});
+
+/** Exactly one row, id "factory" (lib/data/factory-settings.ts). Coordinates null = not set yet. */
+export const factorySettings = sqliteTable("factory_settings", {
+  id: text("id").primaryKey(),
+  latitude: real("latitude"),
+  longitude: real("longitude"),
+  radiusMeters: integer("radius_meters").notNull().default(150),
+  shiftStart: text("shift_start").notNull().default("08:00"),       // HH:MM, Asia/Jakarta
+  lateGraceMinutes: integer("late_grace_minutes").notNull().default(15),
+  updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+  updatedAt: updatedAt(),
 });
 
 /* ------------------------------------------------------------------ */
@@ -344,6 +358,54 @@ export const attendance = sqliteTable(
   (t) => [
     uniqueIndex("attendance_uq").on(t.attendanceDate, t.workerId),
     index("attendance_date_idx").on(t.attendanceDate),
+  ],
+);
+
+/**
+ * GPS evidence for an employee's own clock-in and clock-out: one row per worker per business
+ * day. The day's status and hours live in `attendance` (which payroll reads); lib/time-clock.ts
+ * writes both together.
+ */
+export const timePunches = sqliteTable(
+  "time_punches",
+  {
+    id: id(),
+    workDate: text("work_date").notNull(),        // YYYY-MM-DD of the clock-in
+    workerId: text("worker_id").notNull().references(() => workers.id, { onDelete: "cascade" }),
+    clockInAt: integer("clock_in_at", { mode: "timestamp" }).notNull(),
+    clockInLat: real("clock_in_lat").notNull(),
+    clockInLng: real("clock_in_lng").notNull(),
+    clockInAccuracy: real("clock_in_accuracy"),   // metres, as reported by the phone
+    clockInDistance: real("clock_in_distance").notNull(),   // metres from the factory
+    clockOutAt: integer("clock_out_at", { mode: "timestamp" }),
+    clockOutLat: real("clock_out_lat"),
+    clockOutLng: real("clock_out_lng"),
+    clockOutAccuracy: real("clock_out_accuracy"),
+    clockOutDistance: real("clock_out_distance"),
+    createdAt: createdAt(),
+  },
+  // The unique index also makes a double clock-in on one day impossible.
+  (t) => [uniqueIndex("time_punch_uq").on(t.workDate, t.workerId)],
+);
+
+export const leaveRequests = sqliteTable(
+  "leave_requests",
+  {
+    id: id(),
+    workerId: text("worker_id").notNull().references(() => workers.id, { onDelete: "cascade" }),
+    leaveType: text("leave_type", { enum: LEAVE_TYPES }).notNull(),
+    startDate: text("start_date").notNull(),      // YYYY-MM-DD
+    endDate: text("end_date").notNull(),          // inclusive
+    reason: text("reason").notNull(),
+    status: text("status", { enum: LEAVE_STATUS }).notNull().default("PENDING"),
+    decidedBy: text("decided_by").references(() => user.id, { onDelete: "set null" }),
+    decidedAt: integer("decided_at", { mode: "timestamp" }),
+    decisionNote: text("decision_note"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("leave_requests_worker_idx").on(t.workerId, t.startDate),
+    index("leave_requests_status_idx").on(t.status),
   ],
 );
 

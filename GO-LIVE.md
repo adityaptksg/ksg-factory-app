@@ -101,6 +101,29 @@ Open your web address in the browser, sign in, then:
 
 The KSG icon appears on the home screen or desktop and opens in its own window.
 
+## Employee clock-in
+
+- [ ] Stand inside the factory with a phone, sign in as Owner, open **Settings**, then
+      **Factory Location & Shift Rules**, and select **Set Using My Current Location**.
+- [ ] Check the allowed radius, shift start time and late grace period, then **Save**.
+- [ ] For each worker who should clock in: **Settings**, **Add User**, role **Employee**, and pick
+      the worker. Employees only ever see **My Portal**.
+
+Clock-ins, clock-outs and approved leave appear under **Timesheet** (Owner and Admin only) and
+are used by Payroll automatically.
+
+## Languages (English and Bahasa Indonesia)
+
+- The **EN | ID** switch is at the top of every page, on the sign-in page and in **My Portal**.
+- Until someone picks a language, the **Owner** sees English and everyone else (Admin,
+  Supervisor, Employee) sees Bahasa Indonesia. The sign-in page starts in Bahasa Indonesia on a
+  new device.
+- A choice is saved on the person's own account, so it follows them to every device and does not
+  change the language for the next person on a shared tablet.
+- Prints (work orders, line balance charts, payslips, invoices, timesheets) come out in the
+  language of the person who prints them. To print an invoice in English, switch to **EN** first.
+- Names, notes and operation names are shown exactly as they were typed.
+
 ## What "live" means
 
 **Dashboard**, **Orders** and **Production** update by themselves every 10 seconds, and

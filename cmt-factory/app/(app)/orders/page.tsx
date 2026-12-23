@@ -4,8 +4,6 @@ import { requireUser } from "@/lib/guards";
 import { hasPermission, type Role } from "@/lib/permissions";
 import { listOrders } from "@/lib/data/orders";
 import { listBuyerOptions } from "@/lib/data/buyers";
-import { ORDER_STATUS_LABELS, formatDate, formatNumber } from "@/lib/orders-labels";
-import { formatIDR } from "@/lib/resources-labels";
 import { ORDER_STATUS_TONES, fabricTone } from "@/lib/status-tones";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
@@ -17,8 +15,10 @@ import {
 import { AddOrderButton, EditOrderButton } from "@/components/orders/order-form-dialog";
 import { OrderStatusSelect } from "@/components/orders/order-status-select";
 import { LiveRefresh } from "@/components/live-refresh";
+import { getI18n } from "@/lib/i18n/server";
 
 export default async function OrdersPage() {
+  const { t, f } = await getI18n();
   const session = await requireUser();
   const role = session.user.role as Role;
   const [canSeePrices, canWrite, canUpdateStatus] = await Promise.all([
@@ -37,26 +37,26 @@ export default async function OrdersPage() {
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="text-sm text-muted-foreground">
-          {rows.length} {rows.length === 1 ? "order" : "orders"}, newest first. Print any order as a work order for the floor.
+          {t.orders.count(rows.length)}
         </p>
         <div className="flex flex-wrap items-center gap-4">
           <LiveRefresh />
           {canWrite && <AddOrderButton buyerOptions={buyerOptions} canSeePrices={canSeePrices} />}
         </div>
       </div>
-      <Table className="mt-4">
+      <Table className="mt-4 xl:[&_td]:px-2 xl:[&_th]:px-2">
         <TableHeader>
           <TableRow>
-            <TableHead>PO Number</TableHead>
-            <TableHead>Buyer</TableHead>
-            <TableHead>Style</TableHead>
-            <TableHead className="text-right">Qty</TableHead>
-            <TableHead>Fabric</TableHead>
-            <TableHead>Deadline</TableHead>
-            {canSeePrices && <TableHead className="text-right">CMT Rate</TableHead>}
-            {canSeePrices && <TableHead className="text-right">Total Value</TableHead>}
-            <TableHead>Status</TableHead>
-            <TableHead className="w-24 text-right"><span className="sr-only">Actions</span></TableHead>
+            <TableHead>{t.common.poNumber}</TableHead>
+            <TableHead>{t.common.buyer}</TableHead>
+            <TableHead>{t.common.style}</TableHead>
+            <TableHead className="text-right">{t.common.qty}</TableHead>
+            <TableHead>{t.orders.fabric}</TableHead>
+            <TableHead>{t.common.deadline}</TableHead>
+            {canSeePrices && <TableHead className="text-right">{t.orders.cmtRate}</TableHead>}
+            {canSeePrices && <TableHead className="text-right">{t.orders.totalValue}</TableHead>}
+            <TableHead>{t.common.status}</TableHead>
+            <TableHead className="w-24 text-right"><span className="sr-only">{t.common.actions}</span></TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -64,8 +64,8 @@ export default async function OrdersPage() {
             <TableEmpty
               colSpan={colCount}
               icon={ClipboardList}
-              title="No orders yet"
-              hint={canWrite ? "Add a PO to start planning cutting, line balance and output." : "Orders appear here once the office adds a PO."}
+              title={t.orders.emptyTitle}
+              hint={canWrite ? t.orders.emptyWrite : t.orders.emptyRead}
             />
           )}
           {rows.map((o) => {
@@ -76,32 +76,32 @@ export default async function OrdersPage() {
                 <TableCell className="font-mono text-xs font-medium">{o.poNumber}</TableCell>
                 <TableCell>{o.buyerName ?? "—"}</TableCell>
                 <TableCell>{o.styleCode || "—"}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatNumber(o.quantity)}</TableCell>
+                <TableCell className="text-right tabular-nums">{f.number(o.quantity)}</TableCell>
                 <TableCell>
                   <Badge variant={fabricTone(o.isFabricReceived)}>
-                    {o.isFabricReceived ? "Received" : "Pending"}
+                    {o.isFabricReceived ? t.orders.received : t.orders.fabricPending}
                   </Badge>
                 </TableCell>
-                <TableCell className="tabular-nums">{formatDate(o.deadline)}</TableCell>
+                <TableCell className="tabular-nums">{f.date(o.deadline)}</TableCell>
                 {pricing && (
                   <>
-                    <TableCell className="text-right tabular-nums">{formatIDR(pricing.cmtRate)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatIDR(pricing.totalValue)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{f.idr(pricing.cmtRate)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{f.idr(pricing.totalValue)}</TableCell>
                   </>
                 )}
                 <TableCell>
                   {canUpdateStatus ? (
                     <OrderStatusSelect orderId={o.id} poNumber={o.poNumber} status={o.status} />
                   ) : (
-                    <Badge variant={ORDER_STATUS_TONES[o.status]}>{ORDER_STATUS_LABELS[o.status]}</Badge>
+                    <Badge variant={ORDER_STATUS_TONES[o.status]}>{t.enums.orderStatus[o.status]}</Badge>
                   )}
                 </TableCell>
                 <TableCell>
                   <div className="flex items-center justify-end gap-1">
                     <Link
                       href={`/orders/${o.id}/print`}
-                      title={`Print work order ${o.poNumber}`}
-                      aria-label={`Print work order ${o.poNumber}`}
+                      title={t.orders.printOne(o.poNumber)}
+                      aria-label={t.orders.printOne(o.poNumber)}
                       className={cn(buttonVariants({ variant: "ghost", size: "icon" }))}
                     >
                       <Printer aria-hidden />

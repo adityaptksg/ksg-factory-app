@@ -3,16 +3,18 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/components/i18n-provider";
 
 const TABS = [
-  { href: "/finance/expenses", label: "Expenses" },
-  { href: "/finance/payroll", label: "Payroll" },
-  { href: "/finance/billing", label: "Billing" },
-  { href: "/finance/profit", label: "Profit Summary" },
-];
+  { href: "/finance/expenses", label: "tabExpenses" },
+  { href: "/finance/payroll", label: "tabPayroll" },
+  { href: "/finance/billing", label: "tabBilling" },
+  { href: "/finance/profit", label: "tabProfit" },
+] as const;
 
 /** Same look as the Resources/Production tabs; carries ?start=&end= across tabs. */
 export function FinanceTabs() {
+  const { t } = useI18n();
   const pathname = usePathname();
   const params = useSearchParams();
   const qs = new URLSearchParams();
@@ -22,7 +24,7 @@ export function FinanceTabs() {
   }
   const query = qs.size ? `?${qs}` : "";
   return (
-    <nav aria-label="Finance sections" className="flex gap-1 border-b print:hidden">
+    <nav aria-label={t.finance.sections} className="flex gap-1 border-b print:hidden">
       {TABS.map((tab) => {
         const active = pathname === tab.href || pathname.startsWith(`${tab.href}/`);
         return (
@@ -37,7 +39,7 @@ export function FinanceTabs() {
                 : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >
-            {tab.label}
+            {t.finance[tab.label]}
           </Link>
         );
       })}

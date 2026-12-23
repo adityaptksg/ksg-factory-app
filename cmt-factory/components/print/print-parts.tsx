@@ -1,26 +1,14 @@
 import { cn } from "@/lib/utils";
+import { getI18n } from "@/lib/i18n/server";
 
 export const FACTORY_NAME = "PT KSG";
-
-/** "7 Dec 2026, 14:05" in factory time (Asia/Jakarta). */
-export function formatPrintDate(value: Date = new Date()): string {
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Jakarta",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(value);
-}
 
 /**
  * Letterhead for printed documents: factory name, document title, print date.
  * By default it shows only on paper (`hidden print:block`); pass `onScreen` for
  * document previews that should look the same on screen.
  */
-export function PrintHeader({
+export async function PrintHeader({
   title,
   subtitle,
   reference,
@@ -33,6 +21,7 @@ export function PrintHeader({
   printedAt: string;
   onScreen?: boolean;
 }) {
+  const { t } = await getI18n();
   return (
     <header
       className={cn(
@@ -43,7 +32,7 @@ export function PrintHeader({
       <div className="flex items-end justify-between gap-6">
         <div>
           <div className="text-lg font-bold leading-none tracking-tight">{FACTORY_NAME}</div>
-          <div className="mt-1 text-xs text-muted-foreground">Cut, make and trim garment manufacturing</div>
+          <div className="mt-1 text-xs text-muted-foreground">{t.print.tagline}</div>
         </div>
         <div className="text-right">
           <div className="text-lg font-semibold leading-none">{title}</div>
@@ -52,14 +41,15 @@ export function PrintHeader({
       </div>
       <div className="mt-3 flex justify-between gap-6 text-xs text-muted-foreground">
         <span>{reference}</span>
-        <span>Printed {printedAt}</span>
+        <span>{t.print.printed(printedAt)}</span>
       </div>
     </header>
   );
 }
 
 /** Blank lines for wet signatures. */
-export function SignatureLines({ labels, className }: { labels: string[]; className?: string }) {
+export async function SignatureLines({ labels, className }: { labels: string[]; className?: string }) {
+  const { t } = await getI18n();
   return (
     <div
       className={cn("mt-10 grid gap-8 break-inside-avoid", className)}
@@ -69,7 +59,7 @@ export function SignatureLines({ labels, className }: { labels: string[]; classN
         <div key={label} className="text-xs">
           <div className="h-14 border-b border-foreground" />
           <div className="mt-1.5 font-medium">{label}</div>
-          <div className="mt-3 text-muted-foreground">Name / date</div>
+          <div className="mt-3 text-muted-foreground">{t.print.nameDate}</div>
         </div>
       ))}
     </div>
@@ -95,10 +85,10 @@ export function PrintSheet({ children, className }: { children: React.ReactNode;
 export function FieldGrid({ fields, className }: { fields: { label: string; value: React.ReactNode }[]; className?: string }) {
   return (
     <dl className={cn("grid grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-3", className)}>
-      {fields.map((f) => (
-        <div key={f.label} className="border-b border-border pb-1.5">
-          <dt className="text-xs text-muted-foreground">{f.label}</dt>
-          <dd className="mt-0.5 font-medium">{f.value}</dd>
+      {fields.map((field) => (
+        <div key={field.label} className="border-b border-border pb-1.5">
+          <dt className="text-xs text-muted-foreground">{field.label}</dt>
+          <dd className="mt-0.5 font-medium">{field.value}</dd>
         </div>
       ))}
     </dl>

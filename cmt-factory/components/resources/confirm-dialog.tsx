@@ -9,6 +9,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useI18n } from "@/components/i18n-provider";
 
 export function ConfirmDialog({
   open, onOpenChange, title, description, confirmLabel, successMessage, onConfirm,
@@ -21,6 +22,7 @@ export function ConfirmDialog({
   successMessage: string;
   onConfirm: () => Promise<ActionResult>;
 }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +56,7 @@ export function ConfirmDialog({
         </AlertDialogHeader>
         {error && <p className="text-sm text-red-600">{error}</p>}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={pending}>{t.common.cancel}</AlertDialogCancel>
           <AlertDialogAction variant="destructive" disabled={pending} onClick={confirm}>
             {pending && <Loader2 className="animate-spin" />}
             {confirmLabel}

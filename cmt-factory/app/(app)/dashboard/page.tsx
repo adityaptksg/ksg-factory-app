@@ -2,9 +2,7 @@ import Link from "next/link";
 import { AlertTriangle, ArrowRight, CircleCheck } from "lucide-react";
 import { requireUser } from "@/lib/guards";
 import { getFinancialSnapshot, getOperationsData } from "@/lib/data/dashboard";
-import { ORDER_STATUS_LABELS, formatDate, formatNumber, toDateInput } from "@/lib/orders-labels";
-import { formatBusinessDate } from "@/lib/production-labels";
-import { MACHINE_STATUS_LABELS } from "@/lib/resources-labels";
+import { toDateInput } from "@/lib/orders-labels";
 import { cn } from "@/lib/utils";
 import { MACHINE_STATUS_TONES, ORDER_STATUS_TONES } from "@/lib/status-tones";
 import { Badge } from "@/components/ui/badge";
@@ -16,11 +14,10 @@ import {
 } from "@/components/ui/table";
 import { TableEmpty } from "@/components/empty-state";
 import { LiveRefresh } from "@/components/live-refresh";
+import { getI18n } from "@/lib/i18n/server";
 
 // Live data on every request: no static rendering, no data cache.
 export const dynamic = "force-dynamic";
-
-const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
 
 /** "2026-12-05" + 3 → "2026-12-08" (pure date arithmetic, no timezone shift). */
 function addDays(date: string, days: number) {
@@ -34,6 +31,7 @@ export default async function DashboardPage({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
+  const { t, f } = await getI18n();
   const session = await requireUser();
   const isOwner = session.user.role === "OWNER";
   const { denied } = await searchParams;
@@ -53,7 +51,7 @@ export default async function DashboardPage({
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">Factory status for {formatBusinessDate(today)}</p>
+        <p className="text-sm text-muted-foreground">{t.dashboard.statusFor(f.businessDate(today))}</p>
         <LiveRefresh />
       </div>
 
@@ -62,39 +60,39 @@ export default async function DashboardPage({
           role="alert"
           className="rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700"
         >
-          Access denied for that page.
+          {t.dashboard.denied}
         </div>
       )}
 
       {/* Row 1: KPIs */}
-      <section aria-label="Operations overview" className="grid gap-4 md:grid-cols-3">
+      <section aria-label={t.dashboard.overview} className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader>
-            <CardDescription>Today&apos;s Output</CardDescription>
+            <CardDescription>{t.dashboard.todayOutput}</CardDescription>
             <CardTitle className="text-2xl font-semibold tabular-nums">
-              {formatNumber(output.totalGood, 0)} pcs
+              {f.number(output.totalGood, 0)} pcs
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
-            Rework/Defect: <span className="tabular-nums">{formatNumber(output.totalReworkDefect, 0)}</span>
+            {t.dashboard.reworkDefect(f.number(output.totalReworkDefect, 0))}
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardDescription>Target Achieved</CardDescription>
+            <CardDescription>{t.dashboard.targetAchieved}</CardDescription>
             <CardTitle className={cn("text-2xl font-semibold tabular-nums", pctTone(output.percentAchieved))}>
-              {output.percentAchieved == null ? "N/A" : `${formatNumber(output.percentAchieved, 1)}%`}
+              {output.percentAchieved == null ? t.common.notAvailable : `${f.number(output.percentAchieved, 1)}%`}
             </CardTitle>
           </CardHeader>
           <CardContent className="grid gap-2">
             <Progress
               value={output.percentAchieved ?? 0}
-              aria-label="Target achieved"
+              aria-label={t.dashboard.targetAchieved}
               indicatorClassName={pctBar(output.percentAchieved)}
             />
             <p className="text-xs text-muted-foreground">
-              Target today: <span className="tabular-nums">{formatNumber(output.totalTarget, 0)}</span> pcs
+              {t.dashboard.targetToday(f.number(output.totalTarget, 0))}
             </p>
           </CardContent>
         </Card>
@@ -105,14 +103,13 @@ export default async function DashboardPage({
         >
           <Card className="h-full transition-colors hover:bg-muted/50">
             <CardHeader>
-              <CardDescription>Attendance</CardDescription>
+              <CardDescription>{t.dashboard.attendance}</CardDescription>
               <CardTitle className="text-2xl font-semibold tabular-nums">
-                {presentCount} / {attendance.totalActive} present
+                {t.dashboard.present(presentCount, attendance.totalActive)}
               </CardTitle>
             </CardHeader>
             <CardContent className="text-xs text-muted-foreground">
-              Late {attendance.late} · Half-Day {attendance.halfDay} · Absent {attendance.absent}
-              {attendance.leave > 0 && <> · Leave {attendance.leave}</>} · Unmarked {attendance.unmarked}
+              {t.dashboard.attendanceDetail(attendance)}
             </CardContent>
           </Card>
         </Link>
@@ -122,23 +119,23 @@ export default async function DashboardPage({
       <section className="grid gap-4 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardHeader>
-            <CardTitle>Active Orders Tracker</CardTitle>
-            <CardDescription>All orders not yet delivered, soonest deadline first.</CardDescription>
+            <CardTitle>{t.dashboard.tracker}</CardTitle>
+            <CardDescription>{t.dashboard.trackerHint}</CardDescription>
           </CardHeader>
           <CardContent>
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>PO / Buyer</TableHead>
-                  <TableHead>Style</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Deadline</TableHead>
-                  <TableHead className="w-40">Progress</TableHead>
+                  <TableHead>{t.dashboard.poBuyer}</TableHead>
+                  <TableHead>{t.common.style}</TableHead>
+                  <TableHead>{t.common.status}</TableHead>
+                  <TableHead>{t.common.deadline}</TableHead>
+                  <TableHead className="w-40">{t.dashboard.progress}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {activeOrders.length === 0 && (
-                  <TableEmpty colSpan={5} title="No active orders" hint="Every order has been delivered. New POs show up here." />
+                  <TableEmpty colSpan={5} title={t.dashboard.noActive} hint={t.dashboard.noActiveHint} />
                 )}
                 {activeOrders.map((o) => {
                   const pct = o.quantity > 0 ? (o.totalProduced / o.quantity) * 100 : 0;
@@ -153,7 +150,7 @@ export default async function DashboardPage({
                       </TableCell>
                       <TableCell>{o.styleCode ?? "—"}</TableCell>
                       <TableCell>
-                        <Badge variant={ORDER_STATUS_TONES[o.status]}>{ORDER_STATUS_LABELS[o.status]}</Badge>
+                        <Badge variant={ORDER_STATUS_TONES[o.status]}>{t.enums.orderStatus[o.status]}</Badge>
                       </TableCell>
                       <TableCell>
                         <span
@@ -163,16 +160,16 @@ export default async function DashboardPage({
                             dueSoon && "bg-amber-100 font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-300",
                           )}
                         >
-                          {formatDate(o.deadline)}
+                          {f.date(o.deadline)}
                         </span>
-                        {overdue && <span className="ml-1 text-xs font-medium text-red-700 dark:text-red-400">Overdue</span>}
-                        {dueSoon && <span className="ml-1 text-xs text-amber-700 dark:text-amber-400">Due soon</span>}
+                        {overdue && <span className="ml-1 text-xs font-medium text-red-700 dark:text-red-400">{t.dashboard.overdue}</span>}
+                        {dueSoon && <span className="ml-1 text-xs text-amber-700 dark:text-amber-400">{t.dashboard.dueSoon}</span>}
                       </TableCell>
                       <TableCell>
                         <div className="grid gap-1">
-                          <Progress value={pct} aria-label={`${o.poNumber} progress`} />
+                          <Progress value={pct} aria-label={t.dashboard.progressFor(o.poNumber)} />
                           <span className="text-xs text-muted-foreground tabular-nums">
-                            {formatNumber(o.totalProduced, 0)} / {formatNumber(o.quantity, 0)} ({formatNumber(pct, 0)}%)
+                            {f.number(o.totalProduced, 0)} / {f.number(o.quantity, 0)} ({f.number(pct, 0)}%)
                           </span>
                         </div>
                       </TableCell>
@@ -186,14 +183,14 @@ export default async function DashboardPage({
 
         <Card>
           <CardHeader>
-            <CardTitle>Alerts</CardTitle>
+            <CardTitle>{t.dashboard.alerts}</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-5">
             <div>
-              <h3 className="mb-2 text-sm font-medium">Machine Alerts</h3>
+              <h3 className="mb-2 text-sm font-medium">{t.dashboard.machineAlerts}</h3>
               {machineAlerts.length === 0 ? (
                 <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <CircleCheck className="size-4 text-emerald-600" aria-hidden /> All machines are working.
+                  <CircleCheck className="size-4 text-emerald-600" aria-hidden /> {t.dashboard.allWorking}
                 </p>
               ) : (
                 <ul className="grid gap-2">
@@ -204,7 +201,7 @@ export default async function DashboardPage({
                         {m.location && <span className="text-muted-foreground"> · {m.location}</span>}
                       </span>
                       <Badge variant={MACHINE_STATUS_TONES[m.status]}>
-                        {MACHINE_STATUS_LABELS[m.status]}
+                        {t.enums.machineStatus[m.status]}
                       </Badge>
                     </li>
                   ))}
@@ -213,17 +210,17 @@ export default async function DashboardPage({
             </div>
 
             <div>
-              <h3 className="mb-2 text-sm font-medium">Bottleneck</h3>
+              <h3 className="mb-2 text-sm font-medium">{t.dashboard.bottleneck}</h3>
               {bottleneck ? (
                 <p className="flex gap-2 text-sm">
                   <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden />
                   <span>
-                    <span className="font-medium">{bottleneck.operationName}</span> (PO: {bottleneck.orderPo}) taking{" "}
-                    <span className="font-medium tabular-nums">{formatNumber(bottleneck.daysFinish)}</span> days
+                    <span className="font-medium">{bottleneck.operationName}</span> (PO: {bottleneck.orderPo}) {t.dashboard.taking}{" "}
+                    <span className="font-medium tabular-nums">{f.number(bottleneck.daysFinish)}</span> {t.dashboard.days}
                   </span>
                 </p>
               ) : (
-                <p className="text-sm text-muted-foreground">No line balance data for active orders.</p>
+                <p className="text-sm text-muted-foreground">{t.dashboard.noLineBalance}</p>
               )}
             </div>
 
@@ -235,25 +232,25 @@ export default async function DashboardPage({
       {isOwner && finData && (
         <section aria-labelledby="fin-heading" className="mt-2 grid gap-4">
           <div className="flex flex-wrap items-end justify-between gap-2">
-            <h2 id="fin-heading" className="text-lg font-semibold">Financial Snapshot (Month to Date)</h2>
+            <h2 id="fin-heading" className="text-lg font-semibold">{t.dashboard.finTitle}</h2>
             <Link href="/finance" className={buttonVariants({ variant: "link", className: "px-0" })}>
-              Open Finance <ArrowRight aria-hidden />
+              {t.dashboard.openFinance} <ArrowRight aria-hidden />
             </Link>
           </div>
           <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-            <FinCard label="Billed" value={finData.billed} />
-            <FinCard label="Collected" value={finData.collected} />
-            <FinCard label="Receivables" value={finData.receivables} />
-            <FinCard label="Expenses" value={finData.expenses} />
-            <FinCard label="Payroll" value={finData.payroll} />
+            <FinCard label={t.dashboard.billed} value={finData.billed} />
+            <FinCard label={t.dashboard.collected} value={finData.collected} />
+            <FinCard label={t.dashboard.receivables} value={finData.receivables} />
+            <FinCard label={t.dashboard.expenses} value={finData.expenses} />
+            <FinCard label={t.dashboard.payroll} value={finData.payroll} />
             <FinCard
-              label="Net Profit"
+              label={t.dashboard.netProfit}
               value={finData.netProfit}
               tone={finData.netProfit < 0 ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}
             />
           </dl>
           <p className="text-xs text-muted-foreground">
-            {formatBusinessDate(startOfMonth)} to {formatBusinessDate(today)} · Net Profit = Collected − Expenses − Payroll.
+            {t.dashboard.finNote(t.common.period(f.businessDate(startOfMonth), f.businessDate(today)))}
           </p>
         </section>
       )}
@@ -261,12 +258,13 @@ export default async function DashboardPage({
   );
 }
 
-function FinCard({ label, value, tone }: { label: string; value: number; tone?: string }) {
+async function FinCard({ label, value, tone }: { label: string; value: number; tone?: string }) {
+  const { f } = await getI18n();
   return (
     <Card size="sm">
       <CardContent>
         <dt className="text-xs text-muted-foreground">{label}</dt>
-        <dd className={cn("mt-1 text-lg font-semibold tabular-nums", tone)}>{currency.format(value)}</dd>
+        <dd className={cn("mt-1 text-lg font-semibold tabular-nums", tone)}>{f.idr(value)}</dd>
       </CardContent>
     </Card>
   );

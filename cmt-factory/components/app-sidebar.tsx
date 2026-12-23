@@ -3,22 +3,24 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  LayoutDashboard, ClipboardList, ChartNoAxesGantt, Factory, UsersRound, Wallet, Settings, LogOut,
+  LayoutDashboard, ClipboardList, ChartNoAxesGantt, Factory, UsersRound, Wallet, Settings, LogOut, CalendarClock,
   type LucideIcon,
 } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import type { PermissionKey } from "@/lib/permissions";
 import { NAV_ITEMS } from "@/components/nav-items";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/components/i18n-provider";
 
 const ICONS: Record<string, LucideIcon> = {
-  LayoutDashboard, ClipboardList, ChartNoAxesGantt, Factory, UsersRound, Wallet, Settings,
+  LayoutDashboard, ClipboardList, ChartNoAxesGantt, Factory, UsersRound, Wallet, Settings, CalendarClock,
 };
 
 export type SidebarUser = { name: string; email: string; role: string };
 
 /** Factory mark + name. Shared by the desktop sidebar and the tablet/phone drawer. */
 export function BrandMark() {
+  const { t } = useI18n();
   return (
     <div className="flex items-center gap-3 px-5 py-5">
       <span
@@ -29,7 +31,7 @@ export function BrandMark() {
       </span>
       <div className="leading-tight">
         <div className="text-[0.95rem] font-semibold text-white">PT KSG</div>
-        <div className="text-xs text-sidebar-foreground/70">CMT Factory</div>
+        <div className="text-xs text-sidebar-foreground/70">{t.common.brand}</div>
       </div>
     </div>
   );
@@ -42,10 +44,11 @@ export function BrandMark() {
 export function SidebarNav({
   allowed, onNavigate, touch = false,
 }: { allowed: PermissionKey[]; onNavigate?: () => void; touch?: boolean }) {
+  const { t } = useI18n();
   const pathname = usePathname();
   const items = NAV_ITEMS.filter((i) => allowed.includes(i.permission));
   return (
-    <nav className="grid min-h-0 content-start gap-0.5 overflow-y-auto px-3" aria-label="Main navigation">
+    <nav className="grid min-h-0 content-start gap-0.5 overflow-y-auto px-3" aria-label={t.shell.mainNavigation}>
       {items.map((item) => {
         const Icon = ICONS[item.icon];
         const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -65,7 +68,7 @@ export function SidebarNav({
             )}
           >
             {Icon && <Icon className={cn("size-[1.1rem]", active ? "text-thread" : "text-sidebar-foreground/70")} aria-hidden />}
-            {item.label}
+            {t.shell.nav[item.label]}
           </Link>
         );
       })}
@@ -74,6 +77,7 @@ export function SidebarNav({
 }
 
 export function SidebarFooter({ user }: { user: SidebarUser }) {
+  const { t } = useI18n();
   const router = useRouter();
   async function signOut() {
     await authClient.signOut();
@@ -90,7 +94,7 @@ export function SidebarFooter({ user }: { user: SidebarUser }) {
         className="mt-3 flex h-9 w-full items-center justify-center gap-2 rounded-md border border-sidebar-border text-sm font-medium text-sidebar-foreground outline-none transition-colors hover:bg-white/8 hover:text-white focus-visible:ring-2 focus-visible:ring-sidebar-ring"
       >
         <LogOut className="size-4" aria-hidden />
-        Sign out
+        {t.shell.signOut}
       </button>
     </div>
   );

@@ -4,10 +4,12 @@ import { useRouter } from "next/navigation";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import { useI18n } from "@/components/i18n-provider";
 
 export type OrderOption = { id: string; poNumber: string; styleCode: string | null; buyerName: string | null };
 
 export function OrderSelector({ options, selectedId }: { options: OrderOption[]; selectedId: string | null }) {
+  const { t } = useI18n();
   const router = useRouter();
   const items = options.map((o) => ({
     value: o.id,
@@ -22,8 +24,8 @@ export function OrderSelector({ options, selectedId }: { options: OrderOption[];
         if (v) router.push(`/line-balance?orderId=${encodeURIComponent(v as string)}`);
       }}
     >
-      <SelectTrigger className="w-full max-w-md" aria-label="Select an order">
-        <SelectValue placeholder="Select an order" />
+      <SelectTrigger className="w-full max-w-md" aria-label={t.lineBalance.selectOrder}>
+        <SelectValue placeholder={t.lineBalance.selectOrder} />
       </SelectTrigger>
       <SelectContent>
         {items.map((item) => (

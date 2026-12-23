@@ -4,12 +4,16 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware, getIP, isAPIError } from "better-auth/api";
 import { admin } from "better-auth/plugins";
 import { nextCookies } from "better-auth/next-js";
+import { eq } from "drizzle-orm";
 import { db } from "./db";
 import * as schema from "./db/schema";
 import { ac, roles } from "./auth-roles";
 import { MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from "./password-policy";
 import {
-  LOGIN_LIMITS, clearFailures, emailKey, ipKey, lockRemainingMs, recordFailure, retryMessage,
+  LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, LOCALE_PICK_COOKIE, effectiveLocale, isLocale,
+} from "./i18n/config";
+import {
+  LOGIN_LIMITS, clearFailures, emailKey, ipKey, lockRemainingMs, recordFailure, retryMessage, retryMinutes,
 } from "./login-throttle";
 
 const PORT = process.env.PORT || "3000";
@@ -94,7 +98,10 @@ export const auth = betterAuth({
       if (ctx.path === "/sign-in/email") {
         const wait = await lockRemainingMs(throttleKeys(ctx));
         if (wait > 0) {
-          throw new APIError("TOO_MANY_REQUESTS", { message: retryMessage(wait), code: "TOO_MANY_FAILED_ATTEMPTS" });
+          throw new APIError("TOO_MANY_REQUESTS", {
+            message: retryMessage(wait), code: "TOO_MANY_FAILED_ATTEMPTS",
+            minutes: retryMinutes(wait), // the sign-in page words it in the visitor's language
+          });
         }
       }
       // The admin create-user endpoint checks only the maximum length; apply the minimum too.
@@ -121,6 +128,7 @@ export const auth = betterAuth({
         if (ip) await recordFailure(ipKey(ip), LOGIN_LIMITS.address.maxFailures);
       } else {
         await clearFailures(emailKey(email));
+        rememberLocale(ctx);
       }
     }),
   },
@@ -150,6 +158,24 @@ type HookCtx = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0];
 function clientIp(ctx: HookCtx): string | null {
   const source = ctx.request ?? ctx.headers;
   return source ? getIP(source, ctx.context.options) : null;
+}
+
+/**
+ * After a successful sign-in: a language picked on the sign-in page becomes the user's own, and
+ * the device cookie follows the user, so the previous person's language never carries over.
+ */
+function rememberLocale(ctx: HookCtx) {
+  const signedIn = ctx.context.newSession?.user;
+  if (!signedIn) return;
+  const { user } = schema;
+  const row = db.select({ role: user.role, preferred: user.preferredLocale }).from(user).where(eq(user.id, signedIn.id)).get();
+  const picked = ctx.getCookie(LOCALE_PICK_COOKIE);
+  if (isLocale(picked)) {
+    db.update(user).set({ preferredLocale: picked }).where(eq(user.id, signedIn.id)).run();
+    ctx.setCookie(LOCALE_PICK_COOKIE, "", { path: "/", sameSite: "lax", httpOnly: true, maxAge: 0 });
+  }
+  const locale = isLocale(picked) ? picked : effectiveLocale(row?.preferred, row?.role);
+  ctx.setCookie(LOCALE_COOKIE, locale, { path: "/", sameSite: "lax", maxAge: LOCALE_COOKIE_MAX_AGE });
 }
 
 function throttleKeys(ctx: HookCtx): string[] {

@@ -5,6 +5,7 @@ import { attendance } from "@/lib/db/schema";
 import { db } from "@/lib/db";
 import { assertPermission } from "@/lib/guards";
 import { logAudit } from "@/lib/audit";
+import { getI18n } from "@/lib/i18n/server";
 import { toActionError, type ActionResult } from "@/lib/action-result";
 import { attendanceSchema } from "@/lib/validation/production";
 import { DEFAULT_SHIFT_HOURS } from "@/lib/data/line-balance";
@@ -20,7 +21,8 @@ const DEFAULT_HOURS = {
 export async function upsertAttendance(raw: unknown): Promise<ActionResult> {
   try {
     const session = await assertPermission("production.write");
-    const data = attendanceSchema.parse(raw);
+    const { t } = await getI18n();
+    const data = attendanceSchema(t).parse(raw);
     const hoursWorked = data.status === "ABSENT" ? 0 : (data.hoursWorked ?? DEFAULT_HOURS[data.status]);
 
     // `attendance` has no updated_at column (Loop 0 schema); recorded_by marks the last editor.

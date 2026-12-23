@@ -2,7 +2,6 @@ import { requireUser } from "@/lib/guards";
 import { hasPermission, type Role } from "@/lib/permissions";
 import { listMachines } from "@/lib/data/machines";
 import { listWorkerOptions } from "@/lib/data/workers";
-import { MACHINE_STATUS_LABELS, MACHINE_TYPE_LABELS } from "@/lib/resources-labels";
 import { Badge } from "@/components/ui/badge";
 import { MACHINE_STATUS_TONES } from "@/lib/status-tones";
 import {
@@ -12,8 +11,10 @@ import { TableEmpty } from "@/components/empty-state";
 import { AddMachineButton } from "@/components/resources/machine-form-dialog";
 import { MachineRowActions } from "@/components/resources/machine-row-actions";
 import { MachineStatusSelect } from "@/components/resources/machine-status-select";
+import { getI18n } from "@/lib/i18n/server";
 
 export default async function MachinesPage() {
+  const { t } = await getI18n();
   const session = await requireUser();
   const role = session.user.role as Role;
   const [canWrite, canUpdateStatus] = await Promise.all([
@@ -28,22 +29,22 @@ export default async function MachinesPage() {
   return (
     <section aria-labelledby="machines-heading">
       <div className="mb-4 flex items-center justify-between gap-4">
-        <h2 id="machines-heading" className="text-lg font-medium">Machines</h2>
+        <h2 id="machines-heading" className="text-lg font-medium">{t.resources.machines}</h2>
         {canWrite && <AddMachineButton workerOptions={workerOptions} />}
       </div>
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Code</TableHead>
-            <TableHead>Type</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>Assigned Worker</TableHead>
-            {canWrite && <TableHead className="w-12"><span className="sr-only">Actions</span></TableHead>}
+            <TableHead>{t.common.code}</TableHead>
+            <TableHead>{t.common.type}</TableHead>
+            <TableHead>{t.common.status}</TableHead>
+            <TableHead>{t.resources.assignedWorker}</TableHead>
+            {canWrite && <TableHead className="w-12"><span className="sr-only">{t.common.actions}</span></TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
           {rows.length === 0 && (
-            <TableEmpty colSpan={canWrite ? 5 : 4} title="No machines yet" hint="Add sewing machines to track their status and who runs them." />
+            <TableEmpty colSpan={canWrite ? 5 : 4} title={t.resources.noMachines} hint={t.resources.noMachinesHint} />
           )}
           {rows.map((m) => (
             <TableRow key={m.id}>
@@ -54,15 +55,15 @@ export default async function MachinesPage() {
                   {m.location ? ` · ${m.location}` : ""}
                 </div>
               </TableCell>
-              <TableCell>{MACHINE_TYPE_LABELS[m.type]}</TableCell>
+              <TableCell>{t.enums.machineType[m.type]}</TableCell>
               <TableCell>
                 {canUpdateStatus ? (
                   <MachineStatusSelect machineId={m.id} code={m.code} status={m.status} />
                 ) : (
-                  <Badge variant={MACHINE_STATUS_TONES[m.status]}>{MACHINE_STATUS_LABELS[m.status]}</Badge>
+                  <Badge variant={MACHINE_STATUS_TONES[m.status]}>{t.enums.machineStatus[m.status]}</Badge>
                 )}
               </TableCell>
-              <TableCell>{m.assignedWorkerName ?? <span className="text-muted-foreground">Unassigned</span>}</TableCell>
+              <TableCell>{m.assignedWorkerName ?? <span className="text-muted-foreground">{t.common.unassigned}</span>}</TableCell>
               {canWrite && (
                 <TableCell>
                   <MachineRowActions

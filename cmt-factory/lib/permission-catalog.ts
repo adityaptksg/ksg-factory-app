@@ -16,6 +16,7 @@ export const PERMISSIONS = {
   "resources.view": "View resources",
   "resources.write": "Edit resources",
   "resources.update_machine_status": "Update machine status",
+  "timesheet.view": "View timesheet and decide leave",
   "finance.view": "View finance",
   "finance.write": "Edit finance",
   "settings.view": "View settings",
@@ -43,6 +44,7 @@ export const PERMISSION_GROUPS: Record<string, string> = {
   line_balance: "Line Balance",
   production: "Production",
   resources: "Resources",
+  timesheet: "Timesheet",
   finance: "Finance",
   settings: "Settings",
 };

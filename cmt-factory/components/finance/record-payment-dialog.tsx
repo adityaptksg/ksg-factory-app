@@ -4,13 +4,13 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { recordInvoicePayment } from "@/actions/finance";
-import { formatIDR } from "@/lib/resources-labels";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { Field, FormLevelError, SubmitButton, type FormError } from "@/components/resources/form-bits";
+import { useI18n } from "@/components/i18n-provider";
 
 const FIELDS = ["amount", "paymentNotes"];
 
@@ -22,6 +22,7 @@ export function RecordPaymentButton({
   outstanding: number;
   disabledReason?: string;
 }) {
+  const { t, f } = useI18n();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
@@ -37,7 +38,7 @@ export function RecordPaymentButton({
         setError({ message: res.error, field: res.field });
         return;
       }
-      toast.success(`Payment recorded for ${poNumber}`);
+      toast.success(t.finance.recordedFor(poNumber));
       setOpen(false);
       router.refresh();
     });
@@ -46,7 +47,7 @@ export function RecordPaymentButton({
   return (
     <>
       <Button size="sm" variant="outline" disabled={Boolean(disabledReason)} title={disabledReason} onClick={() => setOpen(true)}>
-        Record Payment
+        {t.finance.recordPaymentButton}
       </Button>
       <Dialog
         open={open}
@@ -57,22 +58,22 @@ export function RecordPaymentButton({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Record payment for {poNumber}</DialogTitle>
-            <DialogDescription>Outstanding balance: {formatIDR(outstanding)}</DialogDescription>
+            <DialogTitle>{t.finance.recordFor(poNumber)}</DialogTitle>
+            <DialogDescription>{t.finance.outstanding(f.idr(outstanding))}</DialogDescription>
           </DialogHeader>
           <form onSubmit={onSubmit} className="grid gap-4" noValidate>
-            <Field id="amount" label="Amount to pay (IDR)" error={error}>
+            <Field id="amount" label={t.finance.amountToPay} error={error}>
               <Input
                 id="amount" name="amount" type="number" min={1} max={outstanding} step={1} inputMode="numeric"
                 defaultValue={outstanding} autoFocus
               />
             </Field>
-            <Field id="paymentNotes" label="Payment notes (optional)" error={error}>
-              <Input id="paymentNotes" name="paymentNotes" placeholder="e.g. Bank transfer, reference 12345" />
+            <Field id="paymentNotes" label={t.finance.notesOptional} error={error}>
+              <Input id="paymentNotes" name="paymentNotes" placeholder={t.finance.notesPlaceholder} />
             </Field>
             <FormLevelError error={error} fields={FIELDS} />
             <DialogFooter>
-              <SubmitButton pending={pending}>Record payment</SubmitButton>
+              <SubmitButton pending={pending}>{t.finance.recordPayment}</SubmitButton>
             </DialogFooter>
           </form>
         </DialogContent>

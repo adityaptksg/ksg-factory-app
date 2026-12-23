@@ -10,7 +10,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "KSG Factory",
     short_name: "KSG Factory",
     description: "PT KSG CMT factory management: orders, production, resources and finance.",
-    start_url: "/dashboard",
+    start_url: "/",
     scope: "/",
     display: "standalone",
     orientation: "any",

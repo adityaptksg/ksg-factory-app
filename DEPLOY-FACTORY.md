@@ -183,6 +183,11 @@ with a padlock and no warning.
 To go back to plain HTTP, delete the `certs` folder, set `BETTER_AUTH_URL` back to
 `http://...` and restart.
 
+### 3.6 Employee clock-in needs HTTPS
+Phones only share their GPS location with secure (`https://`) pages. Over plain `http://` the
+Clock In button shows a message instead of working. Finish this section before giving
+employees their accounts, then set the factory location in **Settings**.
+
 ---
 
 ## 4. Backups

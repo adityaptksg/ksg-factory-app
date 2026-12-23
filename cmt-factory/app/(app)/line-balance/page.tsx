@@ -4,26 +4,26 @@ import { hasPermission, type Role } from "@/lib/permissions";
 import { listActiveOrderOptions } from "@/lib/data/orders";
 import { getLineBalance } from "@/lib/data/line-balance";
 import { listWorkerOptions } from "@/lib/data/workers";
-import { ORDER_STATUS_LABELS, formatNumber } from "@/lib/orders-labels";
-import { MACHINE_TYPE_LABELS } from "@/lib/resources-labels";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { ORDER_STATUS_TONES } from "@/lib/status-tones";
 import { EmptyState, TableEmpty } from "@/components/empty-state";
 import { PrintButton } from "@/components/print/print-button";
-import { PrintHeader, SignatureLines, formatPrintDate } from "@/components/print/print-parts";
+import { PrintHeader, SignatureLines } from "@/components/print/print-parts";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { OrderSelector } from "@/components/line-balance/order-selector";
 import { SheetSettingsForm } from "@/components/line-balance/sheet-settings-form";
 import { AddOperationButton, OperationRowActions } from "@/components/line-balance/operation-form-dialog";
+import { getI18n } from "@/lib/i18n/server";
 
 export default async function LineBalancePage({
   searchParams,
 }: {
   searchParams: Promise<{ orderId?: string | string[] }>;
 }) {
+  const { t, f } = await getI18n();
   const session = await requireUser();
   const canWrite = await hasPermission(session.user.role as Role, "line_balance.write");
   const { orderId: raw } = await searchParams;
@@ -39,20 +39,20 @@ export default async function LineBalancePage({
     <>
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <OrderSelector options={orderOptions} selectedId={data ? data.order.id : null} />
-        {data && <PrintButton label="Print chart / PDF" />}
+        {data && <PrintButton label={t.lineBalance.printChart} />}
       </div>
 
       {!data && (
         <div className="mt-6 rounded-lg bg-card ring-1 ring-border">
           <EmptyState
             icon={ChartNoAxesGantt}
-            title={orderId ? "Order not found" : orderOptions.length === 0 ? "No active orders" : "Choose an order"}
+            title={orderId ? t.lineBalance.notFound : orderOptions.length === 0 ? t.dashboard.noActive : t.lineBalance.choose}
             hint={
               orderId
-                ? "It may have been delivered or removed. Select an active order above."
+                ? t.lineBalance.notFoundHint
                 : orderOptions.length === 0
-                  ? "Add a PO on the Orders page first, then build its line balance here."
-                  : "Select an order above to see its operation breakdown, targets and bottleneck."
+                  ? t.lineBalance.noneHint
+                  : t.lineBalance.chooseHint
             }
           />
         </div>
@@ -61,25 +61,25 @@ export default async function LineBalancePage({
       {data && (
         <section className="mt-6 grid gap-6 print:mt-0 print:gap-4" aria-labelledby="sheet-heading">
           <PrintHeader
-            title="Line Balance Chart"
-            subtitle="For the sewing floor"
+            title={t.lineBalance.chart}
+            subtitle={t.orders.forFloor}
             reference={data.order.poNumber}
-            printedAt={formatPrintDate()}
+            printedAt={f.printDate()}
           />
 
           <div className="flex flex-wrap items-start justify-between gap-6 rounded-lg bg-card p-4 ring-1 ring-border sm:p-5 print:rounded-none print:p-0 print:ring-0">
             <div>
               <h2 id="sheet-heading" className="font-mono text-lg font-semibold">{data.order.poNumber}</h2>
               <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
-                <div><dt className="inline">Style: </dt><dd className="inline font-medium text-foreground">{data.order.styleCode || "—"}</dd></div>
-                <div><dt className="inline">Buyer: </dt><dd className="inline font-medium text-foreground">{data.order.buyerName ?? "—"}</dd></div>
-                <div><dt className="inline">Qty: </dt><dd className="inline font-medium tabular-nums text-foreground">{formatNumber(data.order.quantity)} pcs</dd></div>
+                <div><dt className="inline">{t.common.style}: </dt><dd className="inline font-medium text-foreground">{data.order.styleCode || "—"}</dd></div>
+                <div><dt className="inline">{t.common.buyer}: </dt><dd className="inline font-medium text-foreground">{data.order.buyerName ?? "—"}</dd></div>
+                <div><dt className="inline">{t.common.qty}: </dt><dd className="inline font-medium tabular-nums text-foreground">{f.number(data.order.quantity)} pcs</dd></div>
                 <div className="flex items-center gap-1.5">
-                  <dt className="inline">Status: </dt>
-                  <dd className="inline"><Badge variant={ORDER_STATUS_TONES[data.order.status]}>{ORDER_STATUS_LABELS[data.order.status]}</Badge></dd>
+                  <dt className="inline">{t.common.status}: </dt>
+                  <dd className="inline"><Badge variant={ORDER_STATUS_TONES[data.order.status]}>{t.enums.orderStatus[data.order.status]}</Badge></dd>
                 </div>
-                <div className="hidden print:block"><dt className="inline">Shift: </dt><dd className="inline font-medium tabular-nums text-foreground">{formatNumber(data.shiftHours)} h</dd></div>
-                <div className="hidden print:block"><dt className="inline">Efficiency: </dt><dd className="inline font-medium tabular-nums text-foreground">{formatNumber(data.efficiencyFactor * 100, 0)}%</dd></div>
+                <div className="hidden print:block"><dt className="inline">{t.lineBalance.shift}: </dt><dd className="inline font-medium tabular-nums text-foreground">{f.hours(data.shiftHours)}</dd></div>
+                <div className="hidden print:block"><dt className="inline">{t.lineBalance.efficiency}: </dt><dd className="inline font-medium tabular-nums text-foreground">{f.number(data.efficiencyFactor * 100, 0)}%</dd></div>
               </dl>
             </div>
             <div className="print:hidden">
@@ -94,22 +94,22 @@ export default async function LineBalancePage({
 
           <div>
             <div className="mb-3 flex items-center justify-between gap-4 print:hidden">
-              <h3 className="text-base font-semibold">Operations</h3>
+              <h3 className="text-base font-semibold">{t.lineBalance.operations}</h3>
               {canWrite && <AddOperationButton orderId={data.order.id} workerOptions={workerOptions} />}
             </div>
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-12 text-right">Seq</TableHead>
-                  <TableHead>Process</TableHead>
-                  <TableHead>Machine</TableHead>
-                  <TableHead>Worker</TableHead>
-                  <TableHead className="text-right">Sec/Pc</TableHead>
-                  <TableHead className="text-right">Pcs/Hr</TableHead>
-                  <TableHead className="text-right">Total O/P</TableHead>
-                  <TableHead className="text-right">Target O/P</TableHead>
-                  <TableHead className="text-right">Days Finish</TableHead>
-                  {canWrite && <TableHead className="w-12 print:hidden"><span className="sr-only">Actions</span></TableHead>}
+                  <TableHead className="w-12 text-right">{t.lineBalance.seq}</TableHead>
+                  <TableHead>{t.lineBalance.process}</TableHead>
+                  <TableHead>{t.common.machine}</TableHead>
+                  <TableHead>{t.common.worker}</TableHead>
+                  <TableHead className="text-right">{t.lineBalance.secPc}</TableHead>
+                  <TableHead className="text-right">{t.lineBalance.pcsHr}</TableHead>
+                  <TableHead className="text-right">{t.lineBalance.totalOp}</TableHead>
+                  <TableHead className="text-right">{t.lineBalance.targetOp}</TableHead>
+                  <TableHead className="text-right">{t.lineBalance.daysFinish}</TableHead>
+                  {canWrite && <TableHead className="w-12 print:hidden"><span className="sr-only">{t.common.actions}</span></TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -117,8 +117,8 @@ export default async function LineBalancePage({
                   <TableEmpty
                     colSpan={canWrite ? 10 : 9}
                     icon={ListPlus}
-                    title="No operations yet"
-                    hint={canWrite ? "Add each sewing step with its machine and seconds per piece." : "Operations appear once a supervisor adds them."}
+                    title={t.lineBalance.emptyTitle}
+                    hint={canWrite ? t.lineBalance.emptyWrite : t.lineBalance.emptyRead}
                   />
                 )}
                 {data.operations.map((op, i) => {
@@ -136,16 +136,16 @@ export default async function LineBalancePage({
                       <TableCell className="font-medium">
                         {op.name}
                         {isBottleneck && (
-                          <Badge variant="danger" className="ml-2">Bottleneck</Badge>
+                          <Badge variant="danger" className="ml-2">{t.lineBalance.bottleneck}</Badge>
                         )}
                       </TableCell>
-                      <TableCell>{MACHINE_TYPE_LABELS[op.machineType]}</TableCell>
-                      <TableCell>{op.workerName ?? <span className="text-muted-foreground">Unassigned</span>}</TableCell>
-                      <TableCell className="text-right tabular-nums">{formatNumber(op.secondsPerPiece)}</TableCell>
-                      <TableCell className="text-right tabular-nums">{formatNumber(op.metrics.pcsPerHour)}</TableCell>
-                      <TableCell className="text-right tabular-nums">{formatNumber(op.metrics.ttlOutput)}</TableCell>
-                      <TableCell className="text-right tabular-nums">{formatNumber(op.metrics.targetOp)}</TableCell>
-                      <TableCell className="text-right font-semibold tabular-nums">{formatNumber(op.metrics.daysFinish)}</TableCell>
+                      <TableCell>{t.enums.machineType[op.machineType]}</TableCell>
+                      <TableCell>{op.workerName ?? <span className="text-muted-foreground">{t.common.unassigned}</span>}</TableCell>
+                      <TableCell className="text-right tabular-nums">{f.number(op.secondsPerPiece)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{f.number(op.metrics.pcsPerHour)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{f.number(op.metrics.ttlOutput)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{f.number(op.metrics.targetOp)}</TableCell>
+                      <TableCell className="text-right font-semibold tabular-nums">{f.number(op.metrics.daysFinish)}</TableCell>
                       {canWrite && (
                         <TableCell className="print:hidden">
                           <OperationRowActions
@@ -167,10 +167,9 @@ export default async function LineBalancePage({
               </TableBody>
             </Table>
             <p className="mt-3 text-xs text-muted-foreground">
-              Pcs/Hr = 3600 ÷ Sec/Pc. Total O/P = Pcs/Hr × shift hours. Target O/P = Total O/P × efficiency.
-              Days Finish = order qty ÷ Target O/P. The bottleneck is the operation with the most days to finish.
+              {t.lineBalance.formula}
             </p>
-            <SignatureLines className="hidden print:grid" labels={["Prepared by", "Line supervisor"]} />
+            <SignatureLines className="hidden print:grid" labels={[t.print.preparedBy, t.print.lineSupervisor]} />
           </div>
         </section>
       )}

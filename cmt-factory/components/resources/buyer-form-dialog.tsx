@@ -11,6 +11,7 @@ import {
   Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { Field, FormLevelError, SubmitButton, type FormError } from "./form-bits";
+import { useI18n } from "@/components/i18n-provider";
 
 /** Only rendered for users with resources.write, so defaultCmtRate is present. */
 export type BuyerFormValues = {
@@ -31,6 +32,7 @@ export function BuyerFormDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<FormError>(null);
@@ -45,7 +47,7 @@ export function BuyerFormDialog({
         setError({ message: res.error, field: res.field });
         return;
       }
-      toast.success(buyer ? "Buyer updated" : "Buyer added");
+      toast.success(buyer ? t.resources.buyerUpdated : t.resources.buyerAdded);
       onOpenChange(false);
       router.refresh();
     });
@@ -61,24 +63,24 @@ export function BuyerFormDialog({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{buyer ? "Edit buyer" : "Add buyer"}</DialogTitle>
+          <DialogTitle>{buyer ? t.resources.editBuyer : t.resources.addBuyer}</DialogTitle>
         </DialogHeader>
         <form onSubmit={onSubmit} className="grid gap-4" noValidate>
-          <Field id="name" label="Name" error={error}>
-            <Input id="name" name="name" defaultValue={buyer?.name} placeholder="Company name" />
+          <Field id="name" label={t.common.name} error={error}>
+            <Input id="name" name="name" defaultValue={buyer?.name} placeholder={t.resources.companyName} />
           </Field>
           <div className="grid grid-cols-2 gap-4">
-            <Field id="contactName" label="Contact" error={error}>
-              <Input id="contactName" name="contactName" defaultValue={buyer?.contactName ?? ""} placeholder="Contact person" />
+            <Field id="contactName" label={t.resources.contact} error={error}>
+              <Input id="contactName" name="contactName" defaultValue={buyer?.contactName ?? ""} placeholder={t.resources.contactPerson} />
             </Field>
-            <Field id="phone" label="Phone" error={error}>
+            <Field id="phone" label={t.common.phone} error={error}>
               <Input id="phone" name="phone" type="tel" defaultValue={buyer?.phone ?? ""} placeholder="+1-415-555-0100" />
             </Field>
           </div>
-          <Field id="email" label="Email" error={error}>
-            <Input id="email" name="email" type="email" defaultValue={buyer?.email ?? ""} placeholder="buyer@example.com" />
+          <Field id="email" label={t.common.email} error={error}>
+            <Input id="email" name="email" type="email" defaultValue={buyer?.email ?? ""} placeholder={t.resources.emailPlaceholder} />
           </Field>
-          <Field id="defaultCmtRate" label="Default CMT rate (IDR per piece)" error={error}>
+          <Field id="defaultCmtRate" label={t.resources.defaultRateField} error={error}>
             <Input
               id="defaultCmtRate"
               name="defaultCmtRate"
@@ -92,7 +94,7 @@ export function BuyerFormDialog({
           </Field>
           <FormLevelError error={error} fields={FIELDS} />
           <DialogFooter>
-            <SubmitButton pending={pending}>{buyer ? "Save changes" : "Add buyer"}</SubmitButton>
+            <SubmitButton pending={pending}>{buyer ? t.common.saveChanges : t.resources.addBuyer}</SubmitButton>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -101,12 +103,13 @@ export function BuyerFormDialog({
 }
 
 export function AddBuyerButton() {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button onClick={() => setOpen(true)}>
         <Plus />
-        Add Buyer
+        {t.resources.addBuyerButton}
       </Button>
       <BuyerFormDialog open={open} onOpenChange={setOpen} />
     </>

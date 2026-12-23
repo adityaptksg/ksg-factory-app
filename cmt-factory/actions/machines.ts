@@ -6,15 +6,18 @@ import { db } from "@/lib/db";
 import { machines } from "@/lib/db/schema";
 import { assertPermission } from "@/lib/guards";
 import { logAudit } from "@/lib/audit";
+import type { Messages } from "@/lib/i18n";
+import { getI18n } from "@/lib/i18n/server";
 import { notFound, toActionError, type ActionResult } from "@/lib/action-result";
 import { idSchema, machineSchema, machineStatusSchema } from "@/lib/validation/resources";
 
-const DUPLICATE = { message: "A machine with this code already exists.", field: "code" };
+const DUPLICATE = (t: Messages) => ({ message: t.resources.duplicateMachine, field: "code" });
 
 export async function createMachine(input: unknown): Promise<ActionResult> {
   try {
     const session = await assertPermission("resources.write");
-    const data = machineSchema.parse(input);
+    const { t } = await getI18n();
+    const data = machineSchema(t).parse(input);
     const [row] = await db.insert(machines).values(data).returning({ id: machines.id });
     await logAudit(session, "machine.create", "machines", row.id, data);
     revalidatePath("/resources/machines");
@@ -27,8 +30,9 @@ export async function createMachine(input: unknown): Promise<ActionResult> {
 export async function updateMachine(id: unknown, input: unknown): Promise<ActionResult> {
   try {
     const session = await assertPermission("resources.write");
-    const machineId = idSchema.parse(id);
-    const data = machineSchema.parse(input);
+    const { t } = await getI18n();
+    const machineId = idSchema(t).parse(id);
+    const data = machineSchema(t).parse(input);
     const rows = await db
       .update(machines)
       .set({ ...data, assignedWorkerId: data.assignedWorkerId ?? null, updatedAt: new Date() })
@@ -46,7 +50,8 @@ export async function updateMachine(id: unknown, input: unknown): Promise<Action
 export async function deleteMachine(id: unknown): Promise<ActionResult> {
   try {
     const session = await assertPermission("resources.write");
-    const machineId = idSchema.parse(id);
+    const { t } = await getI18n();
+    const machineId = idSchema(t).parse(id);
     const rows = await db.delete(machines).where(eq(machines.id, machineId)).returning({ code: machines.code });
     if (rows.length === 0) return notFound();
     await logAudit(session, "machine.delete", "machines", machineId, { code: rows[0].code });
@@ -61,8 +66,9 @@ export async function deleteMachine(id: unknown): Promise<ActionResult> {
 export async function updateMachineStatus(id: unknown, status: unknown): Promise<ActionResult> {
   try {
     const session = await assertPermission("resources.update_machine_status");
-    const machineId = idSchema.parse(id);
-    const next = machineStatusSchema.parse(status);
+    const { t } = await getI18n();
+    const machineId = idSchema(t).parse(id);
+    const next = machineStatusSchema(t).parse(status);
     const [current] = await db
       .select({ status: machines.status })
       .from(machines)
